@@ -20,7 +20,7 @@ It is a static site (`public/`, no build step) that talks to its own Supabase pr
 2. Put the project URL and the publishable key (`sb_publishable_…`) in `public/config.js`. Never a secret or service-role key.
 3. Host `public/`. On Vercel, import the repository; `vercel.json` has the settings.
 4. In Supabase, Authentication > URL Configuration: set Site URL to the site's address and add it to the redirect list, or the links in emails go to the wrong place.
-5. Start your town on the site. If it is only for you, then turn off new sign-ups in Authentication > Sign In / Providers.
+5. Start your town on the site. Sign-ups are open to anyone with the address, and each person only sees their own town. While there is no SMTP server, turn off "Confirm email" in Authentication > Sign In / Providers, or friends cannot get in.
 
 Supabase's built-in email only reaches members of the Supabase organisation, two an hour. Inviting other people needs your own SMTP server.
 A free project pauses after about a week with hardly any use. It can be restored from the dashboard.
