@@ -1,0 +1,16 @@
+{
+  "name": "township",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "vendor": "esbuild dev/supabase-entry.js --bundle --format=esm --minify --target=safari16 --outfile=public/lib/supabase.js",
+    "test": "node tests/rules.test.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/jersey-15": "^5.0.0",
+    "@supabase/supabase-js": "2.121.0",
+    "esbuild": "^0.28.0",
+    "pg": "^8.23.1",
+    "ws": "^8.23.4"
+  }
+}
