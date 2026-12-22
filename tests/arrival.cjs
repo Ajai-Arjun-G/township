@@ -1,0 +1,6 @@
+/* Frames of the opening: node tests/arrival.cjs d|m. Then checks that a tap ends it, that a second visit is faster and that reduced motion skips it. */
+(async()=>{const m=process.argv[2]==='m',H=await require('./helper.cjs').open(0,m?{width:390,height:844}:{width:1200,height:750},m),{p,b}=H,U='http://localhost:8123/index.html?manual&intro&tod=0&now=2026-12-22T10:00';
+const load=async()=>{await p.goto(U);await p.waitForFunction(()=>window.__town);await p.waitForTimeout(600)},cls=()=>p.evaluate(()=>[document.body.className,__town.arriving()]);
+await load();let n=0;for(const s of [0,.4,.4,.4,.4,.4,.8]){if(s)await p.evaluate(s=>__town.step(s),s);await p.evaluate(()=>__town.render());await p.waitForTimeout(550);await p.screenshot({path:`${process.env.SHOTS||'/tmp/'}arr_${m?'m':'d'}${n++}.png`})}console.log('end',await cls());
+await load();await p.evaluate(()=>__town.step(.4));console.log('second visit after .4s',await cls());await p.mouse.click(200,400);await p.evaluate(()=>__town.step(.05));console.log('after a tap',await cls(),await p.evaluate(()=>JSON.stringify(__town.state())));
+await p.emulateMedia({reducedMotion:'reduce'});await load();console.log('reduced motion',await cls());await b.close()})().catch(e=>{console.log(e);process.exit(1)})

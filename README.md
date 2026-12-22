@@ -28,6 +28,6 @@ A free project pauses after about a week with hardly any use. It can be restored
 ## Tests
 
 `npm install`, then `npm test` for the rules. For the rest, start `node dev/stack.mjs` (environment variables are described in the file) and run
-`node tests/access.test.mjs` and `node tests/c.cjs d` (or `m` for a phone). `tests/flows.cjs` needs the stack started with `CONFIRM=1`.
+`node tests/access.test.mjs` and `node tests/c.cjs d` (or `m` for a phone). `tests/arrival.cjs d` (or `m`) takes frames of the opening. `tests/flows.cjs` needs the stack started with `CONFIRM=1`.
 
 `npm run vendor` rebuilds `public/lib/supabase.js` after an update of supabase-js.

@@ -66,7 +66,7 @@ scene.add(lit,glow);
 /* ---------- pins and pick boxes ---------- */
 const pinTex=id=>tex(128,136,c=>{c.fillStyle='#4a2f3c';c.fillRect(8,0,112,112);c.fillRect(50,112,28,10);c.fillRect(57,122,14,10);c.fillStyle='#fff3e2';c.fillRect(16,8,96,96);c.fillStyle='#ffe0c2';c.fillRect(16,92,96,12);c.drawImage(ICON[id].c,15,5,98,98)});
 const pins=[],picks=[];
-function pin(par,x,y,z,icon,s,key){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:pinTex(icon),depthWrite:false,depthTest:false,toneMapped:false}));sp.renderOrder=9;sp.position.set(x,y,z);par.add(sp);pins.push({sp,y,s,key,k:1})}
+function pin(par,x,y,z,icon,s,key){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:pinTex(icon),depthWrite:false,depthTest:false,toneMapped:false}));sp.renderOrder=9;sp.position.set(x,y,z);par.add(sp);pins.push({sp,y,s,key,k:1,o:pins.filter(p=>p.sp.parent===par).length%10})}
 function pick(pi,b,data){const m=new THREE.Mesh(new THREE.BoxGeometry(b[3]-b[0],b[4]-b[1],b[5]-b[2]));m.position.set((b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2);m.visible=false;Object.assign(m.userData,data);PLATS[pi].obj.add(m);picks.push({m,pi})}
 for(const s of ST.shopDefs){pick(1,[s.x0,0,0,s.x1,s.h+(s.top||1.4),3.9],s.click?{shop:s.id}:{item:s.id});pin(s.group,(s.x1-s.x0)/2,s.h+(s.top||1)+1.15,1.6,SHOPS[s.id].em,1.6,s.id)}
 pick(3,[1,0,.4,9,5.4,4.9],{shop:'bank'});pin(PL.bankB,5,7.1,3,'bank',1.5,'bank');
@@ -221,40 +221,54 @@ const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let hover=null;
 const pinData=k=>ITEMS[k]?{item:k}:{shop:k},PINPLAT=k=>k==='bank'?3:SHOPS[k]?1:ITEMS[k].pi;
 const vacant=k=>/^task/.test(k||'')&&!SLOTS[+k.slice(4)].task;
 const pool=()=>picks.filter(p=>p.pi===nav&&!vacant(p.m.userData.item)).map(p=>p.m);
-const canPick=()=>mode==='town'||mode==='shop'&&!!ITEMS[curShop];
+const canPick=()=>!arr&&mode==='town'||mode==='shop'&&!!ITEMS[curShop];
 function hitAt(e){mouse.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mouse,cam);const pl=mode==='town'?pins.filter(p=>PINPLAT(p.key)===nav&&!vacant(p.key)):[],s=ray.intersectObjects(pl.map(p=>p.sp),false)[0];if(s)return pinData(pl.find(p=>p.sp===s.object).key);const h=ray.intersectObjects(pool(),false)[0];return h&&h.object.userData}
 function hideTip(){$('#tip').style.opacity=0;canvas.style.cursor='default';hover=null}
 canvas.addEventListener('pointermove',e=>{if(e.pointerType&&e.pointerType!=='mouse')return;if(!canPick())return hideTip();const h=hitAt(e),tip=$('#tip');if(!h||h.item&&h.item===curShop)return hideTip();
  hover=h.shop||h.item||null;tip.textContent=h.shop?SHOPS[h.shop].name:h.item==='new'?'Print a new ticket':ITEMS[h.item].name;canvas.style.cursor=hover?'pointer':'default';tip.style.left=e.clientX+'px';tip.style.top=e.clientY+'px';tip.style.opacity=1});
 function choose(e){if(!canPick())return;const h=hitAt(e);if(!h)return;if(ui.isForm()||$('#sheet').classList.contains('on'))return;if(h.item==='new')ui.openTask();else if(h.item)enterItem(h.item);else if(h.shop)enterShop(h.shop)}
 let tStart=null;
-canvas.addEventListener('pointerdown',e=>{if(!e.pointerType||e.pointerType==='mouse')return choose(e);tStart={x:e.clientX,y:e.clientY}});
+canvas.addEventListener('pointerdown',e=>{if(arr)return;if(!e.pointerType||e.pointerType==='mouse')return choose(e);tStart={x:e.clientX,y:e.clientY}});
 canvas.addEventListener('pointercancel',()=>{tStart=null});
 canvas.addEventListener('pointerup',e=>{if(!tStart)return;const dx=e.clientX-tStart.x,dy=e.clientY-tStart.y;tStart=null;if(Math.abs(dx)<14&&Math.abs(dy)<14)return choose(e);if(mode==='town'&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4)setNav(nav+(dx<0?1:-1))});
 canvas.addEventListener('pointerleave',hideTip);
 
+/* ---------- arrival: sky first, then the platforms float in, then the pins and panels ----------
+   One clock (arr.t, in seconds) drives all of it. A tap or a key ends it, a second visit within hours runs it
+   at double speed, and a device that asks for less motion skips it. */
+const ARR_END=2.7,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let arr=null;
+const span=(a,b)=>Math.max(0,Math.min(1,(arr.t-a)/(b-a))),glide=k=>1-Math.pow(1-k,4),pop=k=>k<=0?0:1+2.2*Math.pow(k-1,3)+1.2*Math.pow(k-1,2);
+/* the camera starts wide enough to see the next platform come down, then settles on the first */
+const arrIn=()=>eio(span(.55,2.25));
+/* kitchen up from the clouds, its neighbours down and up in turn; the one you land on goes first */
+const arrY=i=>{const o=(i-nav+PLATS.length)%PLATS.length,a=o*.28;return (o%2?30:-34)*(aspect<1?1.7:1)*(1-glide(span(a,a+1.7)))};
+function arrive(){let last=0;try{last=+localStorage.getItem('township-arrived')||0;localStorage.setItem('township-arrived',Date.now())}catch(e){}
+ if(calm||mode!=='town'||Q.has('manual')&&!Q.has('intro'))return;arr={t:0,sp:Date.now()-last<6*36e5?1.9:1};document.body.classList.add('arriving','hud1','hud2')}
+function tickArrive(dt){arr.t+=dt*arr.sp;if(arr.t>1.35)document.body.classList.remove('hud1');if(arr.t>1.75)document.body.classList.remove('hud2');if(arr.t>=ARR_END){arr=null;document.body.classList.remove('arriving');ui.refresh()}}
+for(const e of ['pointerdown','keydown'])addEventListener(e,()=>{if(arr)arr.t=ARR_END},true);
+
 /* ---------- loop ---------- */
 const clockT=new THREE.Clock();let T=0,shadowR=0;const R3=new THREE.Vector3(),U3=new THREE.Vector3(),F3=new THREE.Vector3(),wv=new THREE.Vector3();
 const near=par=>{par.getWorldPosition(wv);return wv.distanceTo(camT)<26};
-function update(dt){T+=dt;U.uTime.value=T;
+function update(dt){T+=dt;U.uTime.value=T;if(arr)tickArrive(dt);
  for(let i=tweens.length-1;i>=0;i--){const w=tweens[i];w.t+=dt;const k=Math.min(1,w.t/w.dur);w.fn(k);if(k>=1){tweens.splice(i,1);w.done&&w.done()}}
  if(smooth){const a=1-Math.exp(-dt*5.5);camT.lerp(camGoal,a);zoomCur+=(zoomGoal-zoomCur)*a}
  const inInt=mode!=='town'&&curShop&&!ITEMS[curShop];
- if(!inInt){PLATS.forEach((p,i)=>{p.root.position.y=(i===nav?0:-.35)+Math.sin(T*.6+i)*.05});ST.tickTraffic(dt);ST.tickPeds(dt,T);PL.life.forEach(f=>f(T,dt))}
+ if(!inInt){PLATS.forEach((p,i)=>{p.root.position.y=(i===nav?0:-.35)+Math.sin(T*.6+i)*.05+(arr?arrY(i):0)});ST.tickTraffic(dt);ST.tickPeds(dt,T);PL.life.forEach(f=>f(T,dt))}
  else{const it=isBuilt(curShop);if(it){it.life.forEach(f=>f(T));if(it.hop>0){it.hop-=dt*1.4;it.staff.position.y=.06+Math.abs(Math.sin(it.hop*9))*.25*Math.max(0,it.hop)}}}
  for(const s of ST.spinners)s.o.rotation.y=T*s.sp;
  for(const s of [...ST.shopDefs.filter(s=>s.click),bankDef]){const on=hover===s.id,g=s.group;s.gl=(s.gl||0)+((on?1:0)-(s.gl||0))*Math.min(1,dt*12);g.position.y=s.gl*.14;if(g.userData.mat)g.userData.mat.userData.glow.value=s.gl*.07}
- for(const p of pins){p.k+=((hover===p.key?1.22:1)-p.k)*Math.min(1,dt*14);p.sp.visible=mode==='town'&&!vacant(p.key);p.sp.position.y=p.y+Math.sin(T*2.4+p.sp.position.x)*.09;p.sp.scale.set(p.s*p.k*pinS,p.s*p.k*pinS*1.0625,1)}
+ for(const p of pins){p.k+=((hover===p.key?1.22:1)-p.k)*Math.min(1,dt*14);p.sp.visible=mode==='town'&&!vacant(p.key);p.sp.position.y=p.y+Math.sin(T*2.4+p.sp.position.x)*.09;const z=p.s*p.k*pinS*(arr?pop(span(1.5+p.o*.07,1.85+p.o*.07)):1);if(z<=0)p.sp.visible=false;p.sp.scale.set(z,z*1.0625,1)}
  for(const g of glows)g.material.opacity=.93+Math.sin(T*9)*.05*(Math.sin(T*.7)>.92?4:1);
  const off=new THREE.Vector3();if(mode==='shop'&&!ITEMS[curShop]&&!SHEET)off.set(2.2,0,-2.2);
- const tgt=camT.clone().add(off);const ks=dirK>0?dirK:(mode==='shop'?1:0);cam.zoom=zoomCur*(SHEET?ZF*(1+.6*ks):Math.min(1,ZF*(1+.3*ks)));cam.updateProjectionMatrix();_d.lerpVectors(CAM_DIR,frontTo,dirK);cam.position.copy(tgt).add(_d);cam.lookAt(tgt);
+ if(arr)off.addScaledVector(STEP,.36*Math.min(1,aspect/1.3)*(1-arrIn()));const tgt=camT.clone().add(off);const ks=dirK>0?dirK:(mode==='shop'?1:0);cam.zoom=zoomCur*(SHEET?ZF*(1+.6*ks):Math.min(1,ZF*(1+.3*ks)))*(arr?.5+.5*arrIn():1);cam.updateProjectionMatrix();_d.lerpVectors(CAM_DIR,frontTo,dirK);cam.position.copy(tgt).add(_d);cam.lookAt(tgt);
  if(ks>0){cam.updateMatrix();if(!SHEET){if(dirK>0){_r.setFromMatrixColumn(cam.matrix,0);tgt.addScaledVector(_r,viewH*aspect/cam.zoom*.17*dirK)}}else{_r.setFromMatrixColumn(cam.matrix,1);tgt.addScaledVector(_r,-viewH/cam.zoom*.2*ks)}cam.position.copy(tgt).add(_d);cam.lookAt(tgt)}
  cam.updateMatrixWorld();
  {const q=.25;sun.target.position.set(Math.round(tgt.x/q)*q,Math.round(tgt.y/q)*q,Math.round(tgt.z/q)*q);sun.position.copy(sun.target.position).add(SUN_OFF);fill.position.copy(sun.target.position).add(wv.set(60,25,-20));fill.target=sun.target}
  const R=inInt?13:nav===1?19:nav===0?14:13;if(R!==shadowR){shadowR=R;const c=sun.shadow.camera;c.left=c.bottom=-R;c.right=c.top=R;c.updateProjectionMatrix()}
  // sky layer: placed in screen space so it stays calm while the camera zooms
  R3.setFromMatrixColumn(cam.matrixWorld,0);U3.setFromMatrixColumn(cam.matrixWorld,1);F3.setFromMatrixColumn(cam.matrixWorld,2);const hw=viewH*aspect/2/cam.zoom,hh=viewH/2/cam.zoom,par=R3.dot(camT)*.004,sc=hh/11;
- for(const d of drift){let u=d.u;if(d.sp){u=((d.u+T*d.sp*.6-par+1.45)%2.9+2.9)%2.9-1.45}else u=d.u-Math.sin(par*2)*.1;const v=(aspect<1&&d.far?(d.u<0?-.5:-.62):aspect<1&&d.key?.36:d.v)+Math.sin(T*.5+d.u*9)*d.bob,s=d.s*sc*(aspect<1?.62:1);d.g.position.copy(tgt).addScaledVector(R3,u*hw).addScaledVector(U3,v*hh).addScaledVector(F3,-d.d);d.g.scale.setScalar(s)}
+ for(const d of drift){let u=d.u;if(d.sp){u=((d.u+T*d.sp*.6-par+1.45)%2.9+2.9)%2.9-1.45}else u=d.u-Math.sin(par*2)*.1;const v=(aspect<1&&d.far?(d.u<0?-.5:-.62):aspect<1&&d.key?.36:d.v)+Math.sin(T*.5+d.u*9)*d.bob-(arr&&(d.far||d.key)?2.4*(1-glide(span(.5,2))):0),s=d.s*sc*(aspect<1?.62:1);d.g.position.copy(tgt).addScaledVector(R3,u*hw).addScaledVector(U3,v*hh).addScaledVector(F3,-d.d);d.g.scale.setScalar(s)}
  renderer.getDrawingBufferSize(sky.uRes.value);sky.uPx.value=Math.max(2,Math.round(sky.uRes.value.y/220));
  scene.updateMatrixWorld();for(const p of PLATS)syncEnv(p.env);for(const it of allInteriors())if(it.root.visible)syncEnv(it.env);
  tickParticles(T,dt,now.n,near)}
@@ -264,7 +278,7 @@ let slow=0,seen=0;function frame(){const dt=clockT.getDelta();update(Math.min(dt
 /* ---------- the panels get the town handed over ---------- */
 const at=k=>typeof k==='string'?$(k):k;
 const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookSel,keyboard:!COARSE,bankPaint:updateBank,coinText:setCoinText,
- leave:leaveShop,here:()=>curShop,busy:()=>mode==='busy',opening:()=>mode==='busy'&&!!curShop,atTicket:()=>/^task/.test(curShop||'')||mode==='busy',
+ leave:leaveShop,here:()=>curShop,busy:()=>mode==='busy'||!!arr,opening:()=>mode==='busy'&&!!curShop,atTicket:()=>/^task/.test(curShop||'')||mode==='busy',
  go:id=>{if(ITEMS[id]){if(id===curShop)return ui.render(id);if(mode==='town')setNav(ITEMS[id].pi);enterItem(id)}else enterShop(id)},
  fly:(a,b,c)=>flyBlock(at(a),at(b),c),
  cheer:s=>{chef.cheer=2.4;if(s)burst(PL.kitchen,s.x,2.9,.7,46,['#f2b632','#ffe08a','#e98a78','#fff6ee','#5fbf6c'],{up:4,s:.11})},
@@ -278,7 +292,10 @@ for(let i=0;i<300;i++){ST.tickTraffic(.05);ST.tickPeds(.05,i*.05)}
 const h=location.hash.slice(1);
 if(h==='street')setNav(1,true);else if(h==='garden')setNav(2,true);else if(h==='bank')setNav(3,true);
 else if((SHOPS[h]&&h!=='bank')||h==='bankin'){const id=h==='bankin'?'bank':h;setNav(entryPlat(id),true);const it=getInt(id);curShop=id;mode='shop';document.body.classList.add('inshop');PLATS.forEach(p=>p.root.visible=false);camT.copy(it.pos);camGoal.copy(it.pos);zoomCur=zoomGoal=IZ;renderPanel(id);$('#panel').classList.add('on')}
+// draw what the arrival shows once behind the loading card, a platform at a time, so nothing stutters while it moves
+if(mode==='town'){for(const i of [nav,(nav+1)%4]){PLATS.forEach((p,j)=>p.root.visible=j===i);camT.copy(PLATS[i].pos);update(0);renderer.render(scene,cam);await step(i===nav?95:98)}
+ PLATS.forEach(p=>p.root.visible=true);camT.copy(PLATS[nav].pos)}
 update(0);await step(100);
-window.__town={audit:ST.audit,tod:()=>({...now}),setNav,enterShop,enterItem,leaveShop,setTod,info:()=>renderer.info.render,state:()=>({mode,nav,curShop}),ui,step:s=>{for(let i=0;i<s*20;i++)update(.05)},render:()=>renderer.render(scene,cam),update};
-renderer.render(scene,cam);$('#load').classList.add('off');setTimeout(()=>$('#load').remove(),500);
+window.__town={audit:ST.audit,tod:()=>({...now}),setNav,enterShop,enterItem,leaveShop,setTod,info:()=>renderer.info.render,state:()=>({mode,nav,curShop}),arriving:()=>arr&&arr.t,ui,step:s=>{for(let i=0;i<s*20;i++)update(.05)},render:()=>renderer.render(scene,cam),update};
+arrive();if(arr)update(0);renderer.render(scene,cam);$('#load').classList.add('off');setTimeout(()=>$('#load').remove(),500);
 if(!Q.has('manual'))frame();
