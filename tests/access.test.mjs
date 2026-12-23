@@ -12,6 +12,11 @@ for(const t of T){assert.equal((await good(a.from(t).select())).length,1,t);
  assert.equal((await b.from(t).insert({...seed[t],user_id:A})).error?.code,'42501','other person writes '+t);
  assert.equal((await a.from(t).update({user_id:B}).eq('user_id',A)).error?.code,'42501','give away '+t);
  assert.equal((await no.from(t).select()).error?.code,'42501','visitor reads '+t);assert.equal((await no.from(t).insert(seed[t])).error?.code,'42501','visitor writes '+t)}
+// feedback: send and see your own, nobody else's; no changing it, no picking a sender or a status; 20 a day
+const say=(c,o)=>c.from('feedback').insert({kind:'idea',message:'More pies',...o});
+await good(say(a,{about:'diner'}));assert.equal((await good(a.from('feedback').select()))[0].status,'new');assert.equal((await good(b.from('feedback').select())).length,0);
+for(const r of [say(no,{}),say(b,{user_id:A}),say(b,{status:'done'}),a.from('feedback').update({status:'done'}).eq('user_id',A),a.from('feedback').delete().eq('user_id',A),no.from('feedback').select()])assert.equal((await r).error?.code,'42501');
+assert.ok((await say(a,{message:'  '})).error);assert.ok((await say(a,{kind:'nonsense'})).error);for(let i=1;i<20;i++)await good(say(a,{}));assert.match((await say(a,{})).error.message,/Too many/);await good(say(b,{}));
 // live messages: own town yes, someone else's no
 const heard=[],join=(c,who)=>new Promise(r=>c.channel('town:'+who,{config:{private:true}}).on('broadcast',{event:'changed'},m=>heard.push(m.payload.table)).subscribe(s=>s!=='CLOSED'&&r(s)));
 await a.realtime.setAuth();await b.realtime.setAuth();assert.equal(await join(a,A),'SUBSCRIBED');assert.equal(await join(b,A),'CHANNEL_ERROR');b.realtime.disconnect();

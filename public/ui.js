@@ -1,7 +1,7 @@
 /* Everything you read, tick, type and buy: tickets, the recipe book, goals, shops, the jar, the bank and the setup card.
    main.js hands over the town (camera moves, icons, effects) as T; numbers come from rules.js, saved data from store.js. */
 import * as R from './rules.js';
-import {X,store,auth,connect,settle,reload,put,patch,del,uid} from './store.js';
+import {X,store,auth,connect,settle,reload,put,patch,del,uid,sendFeedback} from './store.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString('en-US'),pl=(n,w,m)=>`${n} ${n===1?w:m||w+'s'}`;
 const REPEAT={daily:'Every day',weekdays:'Weekdays',weekly:'Every week'};
@@ -141,6 +141,7 @@ function settings(){if(!need())return;const h=R.hoursFor(X.set,R.addDays(W(),1))
  <div class="row two"><label class="f">Opens${hourSel('open',0,12,h.open)}</label><label class="f">Closes${hourSel('close',15,24,h.close)}</label></div>
  <p class="sub">${R.monthName(M())} stays at ${fmt(bal().pool)}, and a new amount starts next month. New hours start tomorrow.</p><button class="back go" id="gSave" disabled>Save changes</button>
  <h5>Time of day</h5>${seg('tod',T.times,T.tod())}
+ <h5>Requests and feedback</h5><button class="mini plain wide" id="gTell">Ask for something or report a problem</button>
  <h5>Account</h5><div class="line account"><span>${esc(store.email)}</span><button class="mini plain" id="gOut">Sign out</button></div>`,()=>{
   const now=()=>({pool:Math.round(+$('#fPool').value),open:+$('#fopen').value,close:+$('#fclose').value}),upd=()=>{const n=now();$('#gSave').disabled=!Object.keys(was).some(k=>n[k]!==was[k])};
   for(const k of ['#fPool','#fopen','#fclose'])$(k).oninput=upd;$('#gX').onclick=closeSettings;$('#gX').focus({preventScroll:true});
@@ -148,8 +149,21 @@ function settings(){if(!need())return;const h=R.hoursFor(X.set,R.addDays(W(),1))
    if(n.open!==was.open||n.close!==was.close){const from=R.addDays(W(),1);d.hours=[...(X.set.hours||[]).filter(q=>q.from!==from),{from,open:n.open,close:n.close}]}
    quiet(patch('set','main',d));closeSettings();T.toast('Saved');refresh()};
   $('#sheet [data-seg=tod]').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#sheet [data-seg=tod]').querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b));T.setTod(+b.dataset.v)};
+  $('#gTell').onclick=()=>feedback('idea');
   $('#gOut').onclick=e=>{const b=e.currentTarget;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap to sign out';return}b.disabled=true;b.textContent='Signing out';auth.signOut()}})}
-function closeSettings(){if(sheetOn!=='settings')return;closeSheet();$('#gear').focus({preventScroll:true});refresh()}
+function closeSettings(){if(sheetOn!=='settings'&&sheetOn!=='feedback')return;closeSheet();$('#gear').focus({preventScroll:true});refresh()}
+/* requests, ideas and problems go to the feedback table */
+const TELL={item:['Shop item','Which treat should every town have, and in which shop?'],idea:['Idea','What would make Township better?'],problem:['Problem','What went wrong, and what were you doing?']};
+function feedback(kind,shop=null){if(!need())return;
+ sheet('feedback',`<header class="bar"><h3>Requests and feedback</h3><button class="x" id="gX" aria-label="Close">×</button></header>
+ <p class="sub">Only the person who runs Township reads this.</p>${seg('tell',Object.entries(TELL).map(([k,[n]])=>[k,n]),kind)}
+ <label class="f"><span id="tellAsk">${TELL[kind][1]}</span><textarea id="tellText" rows="5" maxlength="1000"></textarea></label>
+ <p class="err" id="tellErr" role="alert"></p><button class="back go" id="tellGo">Send</button>`,()=>{
+  const S=$('#sheet [data-seg=tell]');S.onclick=e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.v;S.querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b));$('#tellAsk').textContent=TELL[kind][1]};
+  $('#gX').onclick=closeSettings;(T.keyboard?$('#tellText'):$('#gX')).focus({preventScroll:true});
+  $('#tellGo').onclick=async()=>{const b=$('#tellGo'),t=$('#tellText').value.trim();if(!t)return bad('#tellText');b.disabled=true;b.textContent='Sending';$('#tellErr').textContent='';
+   try{await sendFeedback(kind,t,shop);if(b.isConnected)closeSettings();T.toast('Sent. Thank you!')}
+   catch(e){if(!b.isConnected)return T.toast('That did not send. Try again.');b.disabled=false;b.textContent='Send';$('#tellErr').textContent=/Too many/.test(e.message)?'That is a lot for one day. Try again tomorrow.':'That did not send. Check your connection and try again.'}}})}
 $('#gear').onclick=settings;
 $('#sheet').addEventListener('pointerdown',e=>{if(e.target===e.currentTarget)closeSettings()});addEventListener('keydown',e=>{if(e.key==='Escape')closeSettings()});
 
@@ -181,12 +195,13 @@ function goalForm(){const d=draft,cow=d.plot==='cow',P=R.PLOTS[d.plot];d.ph='A m
 const stock=id=>[...SHOPS[id].items.map(([m,t,c,s],i)=>({m,t,c,s,k:id+i})),...Object.values(X.treats).filter(t=>t.shop===id).sort((a,b)=>a.made-b.made).map(t=>({m:'gift',t:t.t,c:t.c,s:'Your own treat',k:t.id,own:t.id}))];
 function renderShop(id){if(id==='bank')return renderBank();if(!live())return waiting();if(draft)return draft.kind==='gift'?giftForm():treatForm(id);const s=SHOPS[id],b=bal(),open=R.shopOpen(X),w=W(),last=lastBuy&&X.led[lastBuy];const count=k=>Object.values(X.led).filter(l=>l.kind==='buy'&&l.item===k&&R.monthOf(l.day)===M()).length;
  shell(ic(s.em),s.col+'33',s.name,s.tag,`${last&&last.shop===id?`<div class="card served"><h4><span>${esc(last.t)}</span><button class="mini plain" data-a="undo">Undo</button></h4><div class="sub">${last.amt} coins. Now go and have it for real.</div></div>`:open||gift?'':`<div class="card"><h4><span>Back shortly</span></h4><div class="sub">The shops open once today's dishes are served, or at ${closeAt()}.</div></div>`}
+ ${gift?'':'<div class="ownrow"><button class="mini plain" data-a="own">+ Add your own treat</button><span>Only you see it</span></div>'}
  ${stock(id).map((it,i)=>`<div class="item"><div class="em">${ic(it.m)}</div><div><b>${esc(it.t)}${count(it.k)?`<span class="owned">×${count(it.k)}</span>`:''}</b><span>${esc(it.s)}${it.own?` · <button class="link" data-a="rm" data-id="${esc(it.own)}">remove</button>`:''}</span></div>${gift?`<button class="buy give" data-a="give" data-i="${i}">Treat</button>`:`<button class="buy ${!open||b.wallet-it.c< -R.DEBT?'poor':''}" data-a="buy" data-i="${i}" aria-label="Buy ${esc(it.t)} for ${it.c} coins"><span class="coin"></span>${fmt(it.c)}</button>`}</div>`).join('')}
- <button class="mini plain" data-a="own">+ Add your own treat</button>`,`<label class="gift"><input type="checkbox" id="gift" ${gift?'checked':''}>${ic('gift','sm')}<span>Treat a friend from the friends pot</span></label>`,'‹ Back<i> to the street</i>');
+ <button class="link" data-a="ask">Ask for an item in every town</button>`,`<label class="gift"><input type="checkbox" id="gift" ${gift?'checked':''}>${ic('gift','sm')}<span>Treat a friend from the friends pot</span></label>`,'‹ Back<i> to the street</i>');
  $('#gift').onchange=e=>{gift=e.target.checked;rerender()};
  act({buy:e=>{const it=stock(id)[+e.dataset.i],no=t=>{e.classList.remove('shake');void e.offsetWidth;e.classList.add('shake');T.toast(t)};if(!R.shopOpen(X))return no('Back shortly. Serve today\'s dishes first.');const have=bal().wallet;if(have-it.c< -R.DEBT)return no(`${fmt(it.c-have)} coins to go`);
    lastBuy=uid();T.fly('#wCoins',e);quiet(put('led',lastBuy,{kind:'buy',day:w,amt:it.c,t:it.t,item:it.k,shop:id,at:Date.now()}));T.bought(id,it.m);T.toast(have<it.c?`${it.t}, on credit. You owe ${fmt(it.c-have)} coins.`:`Enjoy: ${it.t.toLowerCase()}!`)},
-  undo:()=>{quiet(del('led',lastBuy));lastBuy=null},give:e=>{const it=stock(id)[+e.dataset.i];draft={kind:'gift',t:it.t,m:it.m,shop:id,who:'',amt:'',steps:[]};giftForm()},own:()=>{draft={kind:'treat',t:'',c:'',steps:[]};treatForm(id)},rm:e=>quiet(del('treats',e.dataset.id))})}
+  undo:()=>{quiet(del('led',lastBuy));lastBuy=null},give:e=>{const it=stock(id)[+e.dataset.i];draft={kind:'gift',t:it.t,m:it.m,shop:id,who:'',amt:'',steps:[]};giftForm()},ask:()=>feedback('item',id),own:()=>{draft={kind:'treat',t:'',c:'',steps:[]};treatForm(id)},rm:e=>quiet(del('treats',e.dataset.id))})}
 function treatForm(id){const d=draft;shell(ic('gift'),SHOPS[id].col+'33','Your own treat',SHOPS[id].name,`<label class="f">What is it?<input type="text" id="fName" data-f="t" maxlength="50" value="${esc(d.t)}" placeholder="Something you would enjoy" autocomplete="off"></label><label class="f">Price in coins<input type="number" id="fCoins" data-f="c" inputmode="numeric" min="5" max="50000" value="${esc(d.c)}" placeholder="120"></label><div class="sub note">A full day of work is about 80 coins.</div>`,foot('Put it on the shelf'));
  formEvents(()=>{},()=>{},()=>{const t=d.t.trim(),c=Math.round(+d.c);if(!t)return bad('#fName');if(!(c>=5&&c<=50000))return bad('#fCoins');draft=null;quiet(put('treats',uid(),{shop:id,t,c,made:Date.now()}));refresh()})}
 function giftForm(){const d=draft;shell(ic('gift'),'#f9d3dc','Treat a friend',`${fmt(bal().owed)} in the friends pot`,`<label class="f">What did you buy?<input type="text" id="fName" data-f="t" maxlength="60" value="${esc(d.t)}" placeholder="Dinner" autocomplete="off"></label><label class="f">Who for?<input type="text" id="fWho" data-f="who" maxlength="40" value="${esc(d.who)}" autocomplete="off"></label><label class="f">Real cost<input type="number" id="fAmt" data-f="amt" inputmode="decimal" min="1" value="${esc(d.amt)}"></label><div class="sub note">This is real money from the pool. It costs no coins.</div>`,foot('Log it'));

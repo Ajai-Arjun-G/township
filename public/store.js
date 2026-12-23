@@ -75,6 +75,9 @@ export function patch(l,id,d){d=clean(d);const o=l==='set'?X.set:X[l][id];if(l==
  return write(l,id,()=>ok(sb.from(LISTS[l].table).update(row).eq(LISTS[l].key,keyOf(l,id))))}
 export function del(l,id){const m={...X[l]};delete m[id];X[l]=m;later();return write(l,id,()=>ok(sb.from(LISTS[l].table).delete().eq(LISTS[l].key,keyOf(l,id))))}
 
+/* a request, an idea or a problem, for the person who runs Township. about: the shop it was sent from */
+export const sendFeedback=(kind,message,about=null)=>ok(sb.from('feedback').insert({kind,message,about}));
+
 /* Close finished days and months: work it out from a fresh read, then save it in one go.
    The database refuses the parcel if another device closed the same days first. */
 let busy=false;
