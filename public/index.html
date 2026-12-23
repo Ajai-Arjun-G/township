@@ -168,11 +168,10 @@ details.line{display:block}details.line summary{display:flex;justify-content:spa
 .buy.give{background:var(--green);box-shadow:inset -3px -3px 0 #3f9a4c,3px 3px 0 var(--ink)}
 .split.three{display:flex;background:#fff9ef;box-shadow:none}.split.three i{flex:none}.split.three i+i{background:#e98a78;box-shadow:inset 0 -5px 0 #c8624f}.split.three i[style="width:0%"]{border:0}
 .legend{flex-wrap:wrap;gap:2px 10px}
-:root{--in:1.05s cubic-bezier(.3,.1,.25,1);--out:1.5s cubic-bezier(.5,0,.55,1)}
 #clouds{position:fixed;inset:0;overflow:hidden;z-index:15;visibility:hidden}#clouds.on{visibility:visible}#clouds.going{pointer-events:none}
-#clouds canvas{position:absolute;top:0;height:100%;transition:transform var(--in);will-change:transform}#clouds .bank-l{left:0;transform:translateX(-102%)}#clouds .bank-r{right:0;transform:translateX(102%)}
-#clouds .bank-l.near{transform:translateX(-150%)}#clouds .bank-r.near{transform:translateX(150%)}#clouds.shut canvas{transform:none}#clouds.still canvas{transition:none}#clouds.going canvas{transition:transform var(--out)}
-#clouds.shut .near{animation:waft 5s ease-in-out infinite alternate}#clouds.shut .bank-r.near{animation-direction:alternate-reverse}@keyframes waft{from{translate:-10px 0}to{translate:22px 0}}
+#clouds canvas{position:absolute;will-change:transform;transform:translate(calc(var(--x)*-100%),calc(var(--y)*-100%));transition:transform 1.25s cubic-bezier(.3,.2,.3,1)}#clouds.shut canvas{transform:none}#clouds.still canvas{transition:none}
+#clouds.going canvas{transform:translate(calc(var(--x)*100%),calc(var(--y)*100%));transition:transform 1.6s cubic-bezier(.55,0,.7,.9)}
+#clouds.shut .near{animation:waft 4s ease-out both}@keyframes waft{to{translate:calc(var(--x)*40px) calc(var(--y)*40px)}}
 #clouds.calm{opacity:0;transition:opacity .3s}#clouds.calm.shut{opacity:1}#clouds.calm canvas,#clouds.calm.going canvas{transform:none;transition:none;animation:none}#clouds.calm.still{transition:none}
 #sheet{position:fixed;inset:0;display:none;place-items:center;background:rgba(74,47,60,.38);z-index:12;padding:16px;overflow:auto}#sheet.on{display:grid}
 #sheet .box{width:min(420px,100%);padding:18px 20px 20px}#sheet h3{margin:0 0 6px;font-size:30px;line-height:1.1}#sheet p{margin:0 0 14px;font-size:18px;line-height:1.3}#sheet .tally{margin-bottom:12px}#sheet .back.go{width:100%}#sheet .card h4{font-size:20px}
