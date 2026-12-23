@@ -11,6 +11,7 @@ It is a static site (`public/`, no build step) that talks to its own Supabase pr
 | `public/tour.js` | The tour for someone new, and its words |
 | `public/clouds.js` | The clouds that cover the screen while the town gets ready |
 | `public/ui.js` | Panels, forms and cards |
+| `public/pictures.js` | The drawings for people's own treats, and the words that suggest them |
 | `public/main.js` and the rest | The town itself (three.js) |
 | `public/config.js` | Address and publishable key of the Supabase project. Both are public by design |
 | `supabase/migrations/` | Tables, row-level security, `close_days()`, live sync |
@@ -32,6 +33,6 @@ Requests, ideas and problems that people send land in the `feedback` table (Tabl
 ## Tests
 
 `npm install`, then `npm test` for the rules. For the rest, start `node dev/stack.mjs` (environment variables are described in the file) and run
-`node tests/access.test.mjs` and `node tests/c.cjs d` (or `m` for a phone). `tests/arrival.cjs d` (or `m`) takes frames of the opening. `tests/feedback.cjs` sends requests. `tests/goals.cjs` finishes one goal in time and one late. `tests/tour.cjs` walks through the tour. `tests/flicker.cjs` looks for faces that would flicker. `tests/flows.cjs` needs the stack started with `CONFIRM=1`.
+`node tests/access.test.mjs` and `node tests/c.cjs d` (or `m` for a phone). `tests/arrival.cjs d` (or `m`) takes frames of the opening. `tests/feedback.cjs` sends requests. `tests/treats.cjs` adds a treat with a picture. `tests/goals.cjs` finishes one goal in time and one late. `tests/tour.cjs` walks through the tour. `tests/flicker.cjs` looks for faces that would flicker. `tests/flows.cjs` needs the stack started with `CONFIRM=1`.
 
 `npm run vendor` rebuilds `public/lib/supabase.js` after an update of supabase-js.

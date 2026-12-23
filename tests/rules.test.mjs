@@ -25,3 +25,6 @@ for(const n of ['Mock interview','Pay the bill','Water plants','Read 10 pages','
 assert.equal(R.workday({hours:[]},new Date('2026-12-31T23:30')),'2027-01-01');assert.equal(R.nextMonth('2026-12'),'2027-01');assert.equal(R.prevMonth('2027-01'),'2026-12');
 {const x=X();for(let i=1;i<=4;i++)x.led['o'+i]={kind:'off',day:'2026-12-0'+i,amt:0};assert.equal(R.offPrice(x,'2026-12-22'),400)}
 console.log('ok');
+{const {suggest,PICTURES,picture}=await import('../public/pictures.js'),want={'Lemon tart':'tart','Spring rolls':null,'A ring':'gem','Sweet potato fries':'fries','Reading lamp':null,'Cheesecake slice':'tart','Steam deck':'handheld','Cold coffee':'shake','Ice-cream':'softserve','Tea':'chai','Movie tickets':'film','Pancakes':'pancakes','Spa day':null,'':null};
+ for(const n in want)if(suggest(n)!==want[n])throw new Error(`picture for ${n}: ${suggest(n)}`);if(picture('nothing')!=='gift')throw new Error('unknown picture');
+ const src=(await import('node:fs')).readFileSync(new URL('../public/models.js',import.meta.url),'utf8');for(const k in PICTURES)if(!new RegExp(`^ ${k}\\(p\\)`,'m').test(src))throw new Error(`no drawing called ${k}`)}
