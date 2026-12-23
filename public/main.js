@@ -11,6 +11,7 @@ import * as PL from './places.js';
 import {makeUI,SHOPS as STOCK} from './ui.js';
 import {clock} from './rules.js';
 import {makeCurtain} from './clouds.js';
+import {makeTour} from './tour.js';
 import {interior,allInteriors,isBuilt,bankUpd,glows} from './interiors.js';
 const {SW,SD}=ST,{KW,KD,GW,GD,BW,BD,SLOTS,drawTicket,drawBook,setCoinText,signUp,grapes,wheels,chef,bankDef}=PL;
 const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search);
@@ -150,7 +151,7 @@ function setNav(i,jump){nav=Math.max(0,Math.min(PLATS.length-1,i));const p=PLATS
 $('#nav').insertAdjacentHTML('beforeend',PLATS.map((p,i)=>`<button data-i="${i}"><span class="l">${p.name}</span><span class="sh">${['Kitchen','Street','Goals','Bank'][i]}</span></button>`).join(''));
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b||mode!=='town')return;setNav(+b.dataset.i)});
 addEventListener('resize',moveBlk);addEventListener('orientationchange',()=>setTimeout(moveBlk,200));window.ResizeObserver&&new ResizeObserver(()=>{const k=$('#blk');k.style.transition='none';moveBlk();void k.offsetWidth;k.style.transition=''}).observe($('#nav'));document.fonts&&document.fonts.ready.then(moveBlk);setTimeout(moveBlk,400);
-addEventListener('keydown',e=>{if(stage!=='town')return;if(e.key==='Escape'&&ui.isForm())return ui.cancel();if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='checkbox')return;if($('#sheet').classList.contains('on'))return;if(mode==='town'){if(e.key==='ArrowRight')setNav(nav+1);if(e.key==='ArrowLeft')setNav(nav-1)}else if(mode==='shop'&&e.key==='Escape')leaveShop()});
+addEventListener('keydown',e=>{if(stage!=='town'||tour.on())return;if(e.key==='Escape'&&ui.isForm())return ui.cancel();if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='checkbox')return;if($('#sheet').classList.contains('on'))return;if(mode==='town'){if(e.key==='ArrowRight')setNav(nav+1);if(e.key==='ArrowLeft')setNav(nav-1)}else if(mode==='shop'&&e.key==='Escape')leaveShop()});
 $('#backTop').onclick=leaveShop;
 const INK='#4a2f3c';
 function isoSVG(U,fn){const polys=[];let X0=1e9,X1=-1e9,Y0=1e9,Y1=-1e9;const P=(x,y,z)=>{const px=(x-z)*.866*U,py=(x+z)*.5*U-y*U;X0=Math.min(X0,px);X1=Math.max(X1,px);Y0=Math.min(Y0,py);Y1=Math.max(Y1,py);return px.toFixed(1)+','+py.toFixed(1)};
@@ -253,7 +254,7 @@ const arrIn=()=>eio(span(.55,2.25));
 const arrY=i=>{const o=(i-nav+PLATS.length)%PLATS.length,a=o*.28;return (o%2?30:-34)*(aspect<1?1.7:1)*(1-glide(span(a,a+1.7)))};
 function arrive(){let last=0;try{last=+localStorage.getItem('township-arrived')||0;localStorage.setItem('township-arrived',Date.now())}catch(e){}
  if(calm||mode!=='town'||Q.has('manual')&&!Q.has('intro'))return;arr={t:.3,sp:Date.now()-last<6*36e5?1.9:1};document.body.classList.add('arriving','hud1','hud2')}
-function tickArrive(dt){arr.t+=dt*arr.sp;if(arr.t>1.35)document.body.classList.remove('hud1');if(arr.t>1.75)document.body.classList.remove('hud2');if(arr.t>=ARR_END){arr=null;document.body.classList.remove('arriving');ui.refresh()}}
+function tickArrive(dt){arr.t+=dt*arr.sp;if(arr.t>1.35)document.body.classList.remove('hud1');if(arr.t>1.75)document.body.classList.remove('hud2');if(arr.t>=ARR_END){arr=null;document.body.classList.remove('arriving');ui.refresh();if(greet){greet=false;tour.start(true)}}}
 for(const e of ['pointerdown','keydown'])addEventListener(e,()=>{if(arr)arr.t=ARR_END},true);
 
 /* ---------- loop ---------- */
@@ -272,6 +273,8 @@ function update(dt){T+=dt;U.uTime.value=T;if(arr)tickArrive(dt);
  const off=new THREE.Vector3();if(mode==='shop'&&!ITEMS[curShop]&&!SHEET)off.set(2.2,0,-2.2);
  if(arr)off.addScaledVector(STEP,.36*Math.min(1,aspect/1.3)*(1-arrIn()));const tgt=camT.clone().add(off);const ks=dirK>0?dirK:(mode==='shop'?1:0);cam.zoom=zoomCur*(SHEET?ZF*(1+.6*ks):Math.min(1,ZF*(1+.3*ks)))*(arr?.5+.5*arrIn():1);cam.updateProjectionMatrix();_d.lerpVectors(CAM_DIR,frontTo,dirK);cam.position.copy(tgt).add(_d);cam.lookAt(tgt);
  if(ks>0){cam.updateMatrix();if(!SHEET){if(dirK>0){_r.setFromMatrixColumn(cam.matrix,0);tgt.addScaledVector(_r,viewH*aspect/cam.zoom*.17*dirK)}}else{_r.setFromMatrixColumn(cam.matrix,1);tgt.addScaledVector(_r,-viewH/cam.zoom*.2*ks)}cam.position.copy(tgt).add(_d);cam.lookAt(tgt)}
+ /* while the tour talks, the town steps out from behind its card */
+ if(tour.on()||lean>.001){lean+=((tour.on()?1:0)-lean)*(calm?1:Math.min(1,dt*5));cam.updateMatrix();_r.setFromMatrixColumn(cam.matrix,SHEET?1:0);tgt.addScaledVector(_r,SHEET?-viewH/cam.zoom*.17*lean:-viewH*aspect/cam.zoom*.1*lean);cam.position.copy(tgt).add(_d);cam.lookAt(tgt)}
  cam.updateMatrixWorld();
  {const q=.25;sun.target.position.set(Math.round(tgt.x/q)*q,Math.round(tgt.y/q)*q,Math.round(tgt.z/q)*q);/* shadows ride along with the floating platform, or their edges crawl */if(!inInt)sun.target.position.y+=PLATS[nav].bob;sun.position.copy(sun.target.position).add(SUN_OFF);fill.position.copy(sun.target.position).add(wv.set(60,25,-20));fill.target=sun.target}
  const R=inInt?13:nav===1?19:nav===0?14:13;if(R!==shadowR){shadowR=R;const c=sun.shadow.camera;c.left=c.bottom=-R;c.right=c.top=R;c.updateProjectionMatrix()}
@@ -302,7 +305,7 @@ async function warm(f){for(const i of [nav,(nav+1)%4]){PLATS.forEach((p,j)=>p.ro
 /* ---------- the panels get the town handed over ---------- */
 const at=k=>typeof k==='string'?$(k):k;
 const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookSel,keyboard:!COARSE,setTod:i=>setTod(i),tod:()=>tod,times:TOD.map((t,i)=>[i,t.label]),bankPaint:updateBank,coinText:setCoinText,
- leave:leaveShop,here:()=>curShop,busy:()=>mode==='busy'||!!arr||stage!=='town',veiled:()=>stage!=='town',sky:openSky,open:openTown,opening:()=>mode==='busy'&&!!curShop,atTicket:()=>curShop==='rail'||mode==='busy',
+ leave:leaveShop,here:()=>curShop,busy:()=>mode==='busy'||!!arr||stage!=='town'||tour.on(),veiled:()=>stage!=='town',sky:openSky,open:openTown,welcome:()=>{if(arr)greet=true;else if(!Q.has('manual')||Q.has('intro'))tour.start(true)},opening:()=>mode==='busy'&&!!curShop,atTicket:()=>curShop==='rail'||mode==='busy',
  go:id=>{if(ITEMS[id]){if(id===curShop)return ui.render(id);if(mode==='town')setNav(ITEMS[id].pi);enterItem(id)}else enterShop(id)},
  fly:(a,b,c)=>flyBlock(at(a),at(b),c),
  cheer:s=>{chef.cheer=2.4;if(s)burst(PL.kitchen,s.x,2.9,.7,46,['#f2b632','#ffe08a','#e98a78','#fff6ee','#5fbf6c'],{up:4,s:.11})},
@@ -310,6 +313,8 @@ const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookS
  sparkle:p=>burst(PL.garden,...GSPOT[p][0],30,GSPOT[p][1],{up:3.4,s:.1}),
  bought:(id,m)=>{if(ITEMS[id]){const s=ST.shopDefs.find(d=>d.id===id);burst(ST.street,(s.x0+s.x1)/2,1.4,4.2,30,['#f2b632','#ffe08a','#e98a78','#fff6ee','#7cc0d6'],{up:3,s:.1})}else serve(id,m)},
  subs:o=>PLATS.forEach(p=>{if(o[p.id]!==p.sub){p.sub=o[p.id];if(PLATS[nav]===p&&!document.body.classList.contains('initem'))$('#tSub').textContent=p.sub}})});
+/* a new town starts with the tour, once the platforms have arrived */
+let greet=false,lean=0;const tour=makeTour({ic,closeAt:()=>ui.ready()?ui.closeAt():'23:00',go:i=>setNav(i),idle:()=>mode==='town'&&stage==='town'&&!arr,ended:add=>{ui.refresh();if(add)ui.openTask()}});
 $('#rail').onclick=()=>{if(mode==='town')enterItem('rail')};
 $('#add').onclick=()=>{if(mode==='town')nav===2?ui.openGoal():ui.openTask()};
 setNav(0,true);jars(0,0);updateBank();setTod(tod,true);ui.start();

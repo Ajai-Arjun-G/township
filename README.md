@@ -8,6 +8,7 @@ It is a static site (`public/`, no build step) that talks to its own Supabase pr
 | --- | --- |
 | `public/rules.js` | Every number and rule, as pure functions |
 | `public/store.js`, `public/tables.js` | Sign-in, saving, sync, closing the day; how the app's fields map to columns |
+| `public/tour.js` | The tour for someone new, and its words |
 | `public/clouds.js` | The clouds that cover the screen while the town gets ready |
 | `public/ui.js` | Panels, forms and cards |
 | `public/main.js` and the rest | The town itself (three.js) |
@@ -29,6 +30,6 @@ A free project pauses after about a week with hardly any use. It can be restored
 ## Tests
 
 `npm install`, then `npm test` for the rules. For the rest, start `node dev/stack.mjs` (environment variables are described in the file) and run
-`node tests/access.test.mjs` and `node tests/c.cjs d` (or `m` for a phone). `tests/arrival.cjs d` (or `m`) takes frames of the opening. `tests/flicker.cjs` looks for faces that would flicker. `tests/flows.cjs` needs the stack started with `CONFIRM=1`.
+`node tests/access.test.mjs` and `node tests/c.cjs d` (or `m` for a phone). `tests/arrival.cjs d` (or `m`) takes frames of the opening. `tests/tour.cjs` walks through the tour. `tests/flicker.cjs` looks for faces that would flicker. `tests/flows.cjs` needs the stack started with `CONFIRM=1`.
 
 `npm run vendor` rebuilds `public/lib/supabase.js` after an update of supabase-js.
