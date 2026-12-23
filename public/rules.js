@@ -104,12 +104,15 @@ export function closeDays(X,upto){const W=[];let d=addDays(X.set.thru,1),guard=0
  return W}
 
 /* ---------- goals: four plots, slow dishes ---------- */
-export const PLOTS={kimchi:{n:'Kimchi',term:'A week or so',mult:2},cheese:{n:'Cheese',term:'About a month',mult:4},wine:{n:'Wine',term:'Months',mult:6},cow:{n:'Cow milk',term:'Again and again',mult:0}};
+export const PLOTS={kimchi:{n:'Kimchi',term:'A week or so',mult:2,days:7},cheese:{n:'Cheese',term:'About a month',mult:4,days:30},wine:{n:'Wine',term:'Months',mult:6,days:90},cow:{n:'Cow milk',term:'Again and again',mult:0,days:30}};
 export const goalTotal=g=>g.plot==='cow'?Math.max(1,g.count||1):Math.max(1,(g.steps||[]).length);
 export const goalDone=g=>g.plot==='cow'?Math.min(goalTotal(g),g.n||0):(g.steps||[]).filter(s=>s.d).length;
 export function goalPay(g){const n=goalTotal(g),mult=g.plot==='cow'?(n<=12?2:n<=30?4:6):PLOTS[g.plot].mult;return mult*(100+Math.min(50,5*n))}
-/* half of the pay arrives along the way, the other half when the goal is ready */
-export function goalDue(g,k){const n=goalTotal(g),T=goalPay(g);return k>=n?T:Math.floor(T/2*k/n)}
+/* the date to finish by; a goal without one gets the usual time for its plot */
+export const goalBy=g=>g.due||addDays(iso(new Date(g.made||clock.now())),PLOTS[g.plot].days);
+export const goalOnTime=(g,day)=>(g.doneOn||day)<=goalBy(g);
+/* the amount is split evenly over the milestones, and finishing by the date pays all of it once more */
+export function goalDue(g,k,day){const n=goalTotal(g),T=goalPay(g);return Math.floor(T*Math.min(k,n)/n)+(k>=n&&goalOnTime(g,day)?T:0)}
 
 /* ---------- shops: prices from the approved list ---------- */
 export const SHOPS={

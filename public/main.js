@@ -188,6 +188,12 @@ const ITEMS={rail:{pi:0,zoom:3.3,name:"Today's tickets",sub:'Everything on the r
  cheese:{pi:2,zoom:3.6,name:'Cheese cave',sub:'Cheese: ages over weeks',focus:()=>wp(2,9.8,1.5,2.6)},
  cow:{pi:2,zoom:3.9,name:'Cow pen',sub:'Fresh cow milk',focus:()=>wp(2,9.5,.8,7.4)},
  kimchi:{pi:2,zoom:3.5,name:'Kimchi jars',sub:'Fermenting in onggi jars',focus:()=>wp(2,3.3,.9,7.8)}};
+/* what the cards of the tour look at, from the front unless it says otherwise: the printer and the rail, the jar, the soft-serve cart, the vines, the coin at the bank */
+const LOOK={ticket:{zoom:4.1,focus:()=>wp(0,2.35,2.15,.5)},jar:ITEMS.jar,shop:{zoom:5.2,dir:[-.6,.5,1],focus:()=>wp(1,20.2,1.2,9.35)},wine:ITEMS.wine,coin:{zoom:4.3,focus:()=>wp(3,5,1.5,6.9)}};
+/* an empty rail gets a sample ticket for as long as the tour is there */
+let sample=false,aim=0;
+function tourLook(i,look){setNav(i);aim=look?1:0;if(look){camGoal.copy(LOOK[look].focus());zoomGoal=LOOK[look].zoom;frontTo.set(...LOOK[look].dir||[.12,i===2?.5:.32,1]).normalize().multiplyScalar(120)}
+ const want=look==='ticket'&&!SLOTS[0].task;if(want===sample)return;sample=want;if(want){drawTicket({...SLOTS[0],task:{t:'Water the plants',steps:[],served:false,coins:10}});const m=SLOTS[0].mesh;if(!calm)tween(.9,k=>{m.position.y=2.4-.5*(1-eio(k));m.scale.y=Math.max(.02,eio(k))})}else drawTicket(SLOTS[0])}
 SLOTS.forEach((t,i)=>{ITEMS['task'+i]={pi:0,zoom:6,get name(){return t.task?t.task.t:'Empty clip'},sub:'Recipe ticket',focus:()=>wp(0,t.x,2.3,.4)}});
 for(const s of ST.shopDefs)if(!s.click)ITEMS[s.id]={pi:1,zoom:3.1,name:SHOPS[s.id].name,sub:'Shop window',focus:()=>wp(1,(s.x0+s.x1)/2,1.9,3.6)};
 function focusItem(id){chef.pin=id==='rail'?4.1:null;if(/^task/.test(id)){const t=SLOTS[+id.slice(4)];chef.pin=t.x+(t.x>6.2?-1.15:1.15)}}
@@ -268,13 +274,15 @@ function update(dt){T+=dt;U.uTime.value=T;if(arr)tickArrive(dt);
  else{const it=isBuilt(curShop);if(it){it.life.forEach(f=>f(T));if(it.hop>0){it.hop-=dt*1.4;it.staff.position.y=.06+Math.abs(Math.sin(it.hop*9))*.25*Math.max(0,it.hop)}}}
  for(const s of ST.spinners)s.o.rotation.y=T*s.sp;
  for(const s of [...ST.shopDefs.filter(s=>s.click),bankDef]){const on=hover===s.id,g=s.group;s.gl=(s.gl||0)+((on?1:0)-(s.gl||0))*Math.min(1,dt*12);g.position.y=s.gl*.14;if(g.userData.mat)g.userData.mat.userData.glow.value=s.gl*.07}
- for(const p of pins){p.k+=((hover===p.key?1.22:1)-p.k)*Math.min(1,dt*14);p.sp.visible=stage==='town'&&mode==='town'&&!vacant(p.key);p.sp.position.y=p.y+Math.sin(T*2.4+p.sp.position.x)*.09;const z=p.s*p.k*pinS*(arr?pop(span(1.5+p.o*.07,1.85+p.o*.07)):1);if(z<=0)p.sp.visible=false;p.sp.scale.set(z,z*1.0625,1)}
+ for(const p of pins){p.k+=((hover===p.key?1.22:1)-p.k)*Math.min(1,dt*14);p.sp.visible=stage==='town'&&mode==='town'&&!vacant(p.key);p.sp.position.y=p.y+Math.sin(T*2.4+p.sp.position.x)*.09;const z=p.s*p.k*pinS*(arr?pop(span(1.5+p.o*.07,1.85+p.o*.07)):mode==='town'?Math.max(0,1-dirK*1.6):1);if(z<=0)p.sp.visible=false;p.sp.scale.set(z,z*1.0625,1)}
  for(const g of glows)g.material.opacity=.93+Math.sin(T*9)*.05*(Math.sin(T*.7)>.92?4:1);
+ /* the tour turns to face what it shows, and back */
+ if(mode==='town'&&(aim||dirK)){dirK+=(aim-dirK)*(calm?1:Math.min(1,dt*4.5));if(!aim&&dirK<.002)dirK=0}
  const off=new THREE.Vector3();if(mode==='shop'&&!ITEMS[curShop]&&!SHEET)off.set(2.2,0,-2.2);
  if(arr)off.addScaledVector(STEP,.36*Math.min(1,aspect/1.3)*(1-arrIn()));const tgt=camT.clone().add(off);const ks=dirK>0?dirK:(mode==='shop'?1:0);cam.zoom=zoomCur*(SHEET?ZF*(1+.6*ks):Math.min(1,ZF*(1+.3*ks)))*(arr?.5+.5*arrIn():1);cam.updateProjectionMatrix();_d.lerpVectors(CAM_DIR,frontTo,dirK);cam.position.copy(tgt).add(_d);cam.lookAt(tgt);
- if(ks>0){cam.updateMatrix();if(!SHEET){if(dirK>0){_r.setFromMatrixColumn(cam.matrix,0);tgt.addScaledVector(_r,viewH*aspect/cam.zoom*.17*dirK)}}else{_r.setFromMatrixColumn(cam.matrix,1);tgt.addScaledVector(_r,-viewH/cam.zoom*.2*ks)}cam.position.copy(tgt).add(_d);cam.lookAt(tgt)}
+ if(ks>0){cam.updateMatrix();if(!SHEET){if(dirK>0){_r.setFromMatrixColumn(cam.matrix,0);tgt.addScaledVector(_r,viewH*aspect/cam.zoom*.17*dirK*(1-lean))}}else{_r.setFromMatrixColumn(cam.matrix,1);tgt.addScaledVector(_r,-viewH/cam.zoom*.2*ks*(1-lean))}cam.position.copy(tgt).add(_d);cam.lookAt(tgt)}
  /* while the tour talks, the town steps out from behind its card */
- if(tour.on()||lean>.001){lean+=((tour.on()?1:0)-lean)*(calm?1:Math.min(1,dt*5));cam.updateMatrix();_r.setFromMatrixColumn(cam.matrix,SHEET?1:0);tgt.addScaledVector(_r,SHEET?-viewH/cam.zoom*.17*lean:-viewH*aspect/cam.zoom*.1*lean);cam.position.copy(tgt).add(_d);cam.lookAt(tgt)}
+ if(tour.on()||lean>.001){{const a=calm?1:Math.min(1,dt*5);lean+=((tour.on()?1:0)-lean)*a;liftCur+=(lift-liftCur)*a}cam.updateMatrix();_r.setFromMatrixColumn(cam.matrix,SHEET?1:0);tgt.addScaledVector(_r,SHEET?-viewH/cam.zoom*liftCur*lean:-viewH*aspect/cam.zoom*(.1+.05*dirK)*lean);cam.position.copy(tgt).add(_d);cam.lookAt(tgt)}
  cam.updateMatrixWorld();
  {const q=.25;sun.target.position.set(Math.round(tgt.x/q)*q,Math.round(tgt.y/q)*q,Math.round(tgt.z/q)*q);/* shadows ride along with the floating platform, or their edges crawl */if(!inInt)sun.target.position.y+=PLATS[nav].bob;sun.position.copy(sun.target.position).add(SUN_OFF);fill.position.copy(sun.target.position).add(wv.set(60,25,-20));fill.target=sun.target}
  const R=inInt?13:nav===1?19:nav===0?14:13;if(R!==shadowR){shadowR=R;const c=sun.shadow.camera;c.left=c.bottom=-R;c.right=c.top=R;c.updateProjectionMatrix()}
@@ -314,7 +322,7 @@ const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookS
  bought:(id,m)=>{if(ITEMS[id]){const s=ST.shopDefs.find(d=>d.id===id);burst(ST.street,(s.x0+s.x1)/2,1.4,4.2,30,['#f2b632','#ffe08a','#e98a78','#fff6ee','#7cc0d6'],{up:3,s:.1})}else serve(id,m)},
  subs:o=>PLATS.forEach(p=>{if(o[p.id]!==p.sub){p.sub=o[p.id];if(PLATS[nav]===p&&!document.body.classList.contains('initem'))$('#tSub').textContent=p.sub}})});
 /* a new town starts with the tour, once the platforms have arrived */
-let greet=false,lean=0;const tour=makeTour({ic,closeAt:()=>ui.ready()?ui.closeAt():'23:00',go:i=>setNav(i),idle:()=>mode==='town'&&stage==='town'&&!arr,ended:add=>{ui.refresh();if(add)ui.openTask()}});
+let greet=false,lean=0,lift=.17,liftCur=.17;const tour=makeTour({ic,closeAt:()=>ui.ready()?ui.closeAt():'23:00',go:tourLook,room:y=>{lift=Math.max(.1,.5-(56+y)/2/innerHeight)},idle:()=>mode==='town'&&stage==='town'&&!arr,ended:add=>{ui.refresh();if(add)ui.openTask()}});
 $('#rail').onclick=()=>{if(mode==='town')enterItem('rail')};
 $('#add').onclick=()=>{if(mode==='town')nav===2?ui.openGoal():ui.openTask()};
 setNav(0,true);jars(0,0);updateBank();setTod(tod,true);ui.start();

@@ -21,7 +21,7 @@ for(const n of ['Mock interview','Pay the bill','Water plants','Read 10 pages','
  // late sync
  x.tasks.z=T('z','small','2026-12-21',{servedOn:'2026-12-21'});R.closeDays(x,'2026-12-21');assert.equal(x.tasks.z.servedOn,'2026-12-22')}
 {const x=X();x.months['2026-12'].save=1000;x.months['2026-12'].run=8;x.months['2026-12'].wallet=-100;const m=R.openMonth(x,'2027-01');assert.equal(m.interest,60);assert.equal(m.debt,3);assert.equal(m.wallet,197)}
-{const g={plot:'kimchi',steps:[{d:0},{},{},{}]};assert.equal(R.goalPay(g),240);assert.equal(R.goalDue(g,2),60);assert.equal(R.goalDue(g,4),240)}
+{const g={plot:'kimchi',due:'2026-12-30',steps:[{d:0},{},{},{}]};assert.equal(R.goalPay(g),240);assert.equal(R.goalDue(g,2,'2026-12-24'),120);assert.equal(R.goalDue(g,4,'2026-12-30'),480);assert.equal(R.goalDue(g,4,'2026-12-31'),240);assert.equal(R.goalDue({...g,doneOn:'2026-12-29'},4,'2027-01-05'),480);assert.equal(R.goalBy({plot:'cheese',made:+new Date(2026,11,1,9)}),'2026-12-31')}
 assert.equal(R.workday({hours:[]},new Date('2026-12-31T23:30')),'2027-01-01');assert.equal(R.nextMonth('2026-12'),'2027-01');assert.equal(R.prevMonth('2027-01'),'2026-12');
 {const x=X();for(let i=1;i<=4;i++)x.led['o'+i]={kind:'off',day:'2026-12-0'+i,amt:0};assert.equal(R.offPrice(x,'2026-12-22'),400)}
 console.log('ok');
