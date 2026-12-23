@@ -17,6 +17,11 @@ const say=(c,o)=>c.from('feedback').insert({kind:'idea',message:'More pies',...o
 await good(say(a,{about:'diner'}));assert.equal((await good(a.from('feedback').select()))[0].status,'new');assert.equal((await good(b.from('feedback').select())).length,0);
 for(const r of [say(no,{}),say(b,{user_id:A}),say(b,{status:'done'}),a.from('feedback').update({status:'done'}).eq('user_id',A),a.from('feedback').delete().eq('user_id',A),no.from('feedback').select()])assert.equal((await r).error?.code,'42501');
 assert.ok((await say(a,{message:'  '})).error);assert.ok((await say(a,{kind:'nonsense'})).error);for(let i=1;i<20;i++)await good(say(a,{}));assert.match((await say(a,{})).error.message,/Too many/);await good(say(b,{}));
+// a treat of your own: changed at first, settled after ten minutes, removed whenever; its time cannot be faked
+const {default:pg}=await import('pg'),db=new pg.Client('postgres://postgres@localhost:54329/postgres');await db.connect();
+const tr=(o={})=>a.from('treats').upsert({id:'own',shop:'bakery',title:'Lemon tart',price:70,picture:'tart',created_at:'2099-01-01T00:00:00Z',...o}),age=m=>db.query(`begin;set local session_replication_role=replica;update public.treats set created_at=now()-interval '${m} minutes' where user_id='${A}' and id='own';commit`);
+await good(tr());await age(9);await good(tr({price:80}));const [own]=await good(a.from('treats').select().eq('id','own'));assert.equal(own.price,80);assert.ok(Date.parse(own.created_at)<Date.now()-5e5);
+await age(12);for(const o of [{price:5},{price:80,title:'Yacht'},{price:80,picture:'cake'}])assert.match((await tr(o)).error.message,/no longer/);await good(tr({price:80}));await good(a.from('treats').delete().eq('id','own'));await db.end();
 // live messages: own town yes, someone else's no
 const heard=[],join=(c,who)=>new Promise(r=>c.channel('town:'+who,{config:{private:true}}).on('broadcast',{event:'changed'},m=>heard.push(m.payload.table)).subscribe(s=>s!=='CLOSED'&&r(s)));
 await a.realtime.setAuth();await b.realtime.setAuth();assert.equal(await join(a,A),'SUBSCRIBED');assert.equal(await join(b,A),'CHANNEL_ERROR');b.realtime.disconnect();

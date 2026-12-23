@@ -115,6 +115,8 @@ export const goalOnTime=(g,day)=>(g.doneOn||day)<=goalBy(g);
 export function goalDue(g,k,day){const n=goalTotal(g),T=goalPay(g);return Math.floor(T*Math.min(k,n)/n)+(k>=n&&goalOnTime(g,day)?T:0)}
 
 /* ---------- shops: prices from the approved list ---------- */
+/* a treat people add can be changed for a few minutes, then it is settled; the database holds the same rule (treat_settles) */
+export const TREAT_MIN=10,treatOpen=(t,extra=0)=>clock.now()-t.made<(TREAT_MIN+extra)*60000;
 export const SHOPS={
  diner:{name:'Patty & Pop Diner',tag:'Burgers, dinners out and a slice of pie.',em:'cheeseburger',col:'#e0685a',items:[['fries','Quick bite',60,'Fries, or a small Taco Bell run'],['pie','Coffee and pie',80,'A sit-down treat'],['cheeseburger','Burger',100,'The classic'],['pancakes','Brunch',200,'A proper late breakfast'],['dine','Dining out',300,'A nice dinner'],['cloche','Fine dining',600,'Book a table, dress up']]},
  burger:{name:'Bun Rush Burgers',tag:'Fast, hot and loud. Order at the counter.',em:'fries',col:'#f2c14e',items:[['softserve','Soft serve',30,'Vanilla swirl'],['nuggets','Nuggets',60,'Dip included'],['wrap','Taco Bell run',120,'Medium, with extras'],['combo','Burger feast',300,'Burger, sides, drink'],['toybox','Order for the table',500,'The biggest burger night']]},
