@@ -320,6 +320,6 @@ else if((SHOPS[h]&&h!=='bank')||h==='bankin'){const id=h==='bankin'?'bank':h;set
 if(mode==='town')await warm(i=>step(i===nav?95:98));
 update(0);await step(100);
 window.__town={audit:ST.audit,scene,THREE,tod:()=>({...now}),setNav,enterShop,enterItem,leaveShop,setTod,info:()=>renderer.info.render,state:()=>({mode,nav,curShop}),arriving:()=>arr&&arr.t,stage:()=>stage,ui,step:s=>{for(let i=0;i<s*20;i++)update(.05)},render:()=>renderer.render(scene,cam),update,getInt};
-if(stage!=='town'){curtain=makeCurtain(photograph(),[now.top,now.mid,now.bot].map(c=>`rgb(${c.map(v=>Math.round(v*255)).join(' ')})`),calm,Q.get('way'));$('.ui').inert=true;if(ui.asking())sky0();else{showPlats(false);document.body.classList.add('hud1','hud2');curtain.now()}}
+if(stage!=='town'){curtain=makeCurtain(photograph(),calm,Q.get('way'));$('.ui').inert=true;if(ui.asking())sky0();else{showPlats(false);document.body.classList.add('hud1','hud2');curtain.now()}}
 update(0);renderer.render(scene,cam);ready();$('#load').classList.add('off');setTimeout(()=>$('#load').remove(),500);
 if(!Q.has('manual'))frame();
