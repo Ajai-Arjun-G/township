@@ -8,6 +8,7 @@ It is a static site (`public/`, no build step) that talks to its own Supabase pr
 | --- | --- |
 | `public/rules.js` | Every number and rule, as pure functions |
 | `public/store.js`, `public/tables.js` | Sign-in, saving, sync, closing the day; how the app's fields map to columns |
+| `public/clouds.js` | The clouds that cover the screen while the town gets ready |
 | `public/ui.js` | Panels, forms and cards |
 | `public/main.js` and the rest | The town itself (three.js) |
 | `public/config.js` | Address and publishable key of the Supabase project. Both are public by design |

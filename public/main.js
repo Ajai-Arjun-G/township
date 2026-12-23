@@ -10,6 +10,7 @@ import * as ST from './street.js';
 import * as PL from './places.js';
 import {makeUI,SHOPS as STOCK} from './ui.js';
 import {clock} from './rules.js';
+import {makeCurtain} from './clouds.js';
 import {interior,allInteriors,isBuilt,bankUpd,glows} from './interiors.js';
 const {SW,SD}=ST,{KW,KD,GW,GD,BW,BD,SLOTS,drawTicket,drawBook,setCoinText,signUp,grapes,wheels,chef,bankDef}=PL;
 const $=s=>document.querySelector(s),Q=new URLSearchParams(location.search);
@@ -106,6 +107,11 @@ const drift=[];
  [[-.92,.62,4,1,.012],[-.35,.86,3,.7,.009],[.42,.72,5,1.15,.011],[.98,.32,4,.9,.013],[-1.05,-.2,5,1.2,.015],[-.72,-.72,4,1,.017],[.12,-.88,5,1.1,.015],[.78,-.62,4,1.15,.016],[1.2,.02,3,.7,.012],[.2,.42,3,.6,.008]].forEach(([u,v,n,s,sp],i)=>drift.push({g:mk(cloud(n,s)),u,v,sp,s:s*.95,d:70+i*3,bob:.004}));
  const balloon=mk(g=>{const c=['#e8604f','#fff3e2','#f2c14e','#fff3e2'];[[.9,.5],[1.5,.5],[1.9,.6],[2.0,.6],[1.8,.5],[1.3,.35]].forEach(([w,h],i)=>{let y=.0;for(let k=0;k<i;k++)y+=[.5,.5,.6,.6,.5][k];for(let q=0;q<4;q++)K(g,(q-1.5)*w/4,y,0,w/4+.01,h,w*(q===0||q===3?.72:1),c[q],{ch:.03})});for(const a of [-.32,.32])for(const b of [-.32,.32])K(g,a,-.9,b,.04,.95,.04,'#6d4327');K(g,0,-1.4,0,.8,.55,.8,'#b9783f',{k:'straw'});K(g,0,-.9,0,.88,.1,.88,'#8a5a3a');K(g,0,-.55,0,.2,.2,.2,'#ffb03b',{e:1.9})});drift.push({g:balloon,u:.62,v:.5,sp:.006,s:.8,d:60,bob:.02,key:'b'});
  const islet=t=>mk(g=>{island(g,3,3,{side:'#a98a6a',deep:2.6,lip:'#a5ca82',lipX:[0,3]});B(g,0,0,0,3,.1,3,'#a9cf86',{k:'grass'});tree(g,1,1,.8,t,.1);if(!t){tree(g,2.1,1.7,.6,true,.1)}else{B(g,1.6,.1,1.5,1,.7,.9,'#f7e3c4');for(let j=0;j<3;j++)B(g,1.5+j*.18,.8+j*.16,1.4,1.2-j*.36,.17,1.1,'#c9604c',{k:'slate'});B(g,1.95,.1,2.4,.3,.45,.03,'#8a5a3a')}});drift.push({g:islet(true),u:-.8,v:.18,sp:0,s:.62,d:58,bob:.012,far:1},{g:islet(false),u:.9,v:-.28,sp:0,s:.5,d:58,bob:.014,far:1});}
+/* pictures of three of those clouds in the light of the moment, for the curtain (clouds.js) */
+function photograph(){const W=640,H=400,c=new THREE.OrthographicCamera(-1,1,1,-1,.1,60),bx=new THREE.Box3(),ct=new THREE.Vector3(),sz=new THREE.Vector3(),was=scene.children.map(o=>o.visible),out=[];renderer.setPixelRatio(1);renderer.setSize(W,H,false);renderer.setClearColor(0,0);
+ for(const {g} of [drift[2],drift[0],drift[4]]){scene.children.forEach(o=>{if(!o.isLight)o.visible=o===g});g.position.set(0,0,0);g.scale.setScalar(1);g.updateMatrixWorld(true);bx.setFromObject(g);bx.getCenter(ct);bx.getSize(sz);const r=(sz.x+sz.z)*.37;c.left=-r;c.right=r;c.top=r*H/W;c.bottom=-c.top;c.updateProjectionMatrix();c.position.copy(ct).addScaledVector(CAM_DIR,.25);c.lookAt(ct);renderer.render(scene,c);
+  const k=document.createElement('canvas');k.width=W;k.height=H;k.getContext('2d').drawImage(canvas,0,0);out.push(k)}
+ scene.children.forEach((o,i)=>o.visible=was[i]);resize();return out}
 const TOD=[
  {id:'day',label:'Day',n:0,top:'#7cc7e8',mid:'#bfe6ee',bot:'#fdf0d3',sun:'#fff1da',si:2.55,dir:[-7,30,24],hs:'#fff8ec',hg:'#cbb59b',hi:1.12,fi:.75,ei:.42,ex:1,sunA:.672,moonA:0,rad:.05,low:0,c1:'#dff1f1',c2:'#fffdf6',dc:'#fff8dc'},
  {id:'sunset',label:'Sunset',n:.5,top:'#6d79bd',mid:'#f0a09a',bot:'#ffd896',sun:'#ffb070',si:2.6,dir:[-26,17,22],hs:'#ffd6c4',hg:'#a4809a',hi:.85,fi:.3,ei:.3,ex:1,sunA:.825,moonA:0,rad:.1,low:1,c1:'#ec958c',c2:'#f8b898',dc:'#fff0b4'},
@@ -144,7 +150,7 @@ function setNav(i,jump){nav=Math.max(0,Math.min(PLATS.length-1,i));const p=PLATS
 $('#nav').insertAdjacentHTML('beforeend',PLATS.map((p,i)=>`<button data-i="${i}"><span class="l">${p.name}</span><span class="sh">${['Kitchen','Street','Goals','Bank'][i]}</span></button>`).join(''));
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b||mode!=='town')return;setNav(+b.dataset.i)});
 addEventListener('resize',moveBlk);addEventListener('orientationchange',()=>setTimeout(moveBlk,200));window.ResizeObserver&&new ResizeObserver(()=>{const k=$('#blk');k.style.transition='none';moveBlk();void k.offsetWidth;k.style.transition=''}).observe($('#nav'));document.fonts&&document.fonts.ready.then(moveBlk);setTimeout(moveBlk,400);
-addEventListener('keydown',e=>{if(e.key==='Escape'&&ui.isForm())return ui.cancel();if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='checkbox')return;if($('#sheet').classList.contains('on'))return;if(mode==='town'){if(e.key==='ArrowRight')setNav(nav+1);if(e.key==='ArrowLeft')setNav(nav-1)}else if(mode==='shop'&&e.key==='Escape')leaveShop()});
+addEventListener('keydown',e=>{if(stage!=='town')return;if(e.key==='Escape'&&ui.isForm())return ui.cancel();if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='checkbox')return;if($('#sheet').classList.contains('on'))return;if(mode==='town'){if(e.key==='ArrowRight')setNav(nav+1);if(e.key==='ArrowLeft')setNav(nav-1)}else if(mode==='shop'&&e.key==='Escape')leaveShop()});
 $('#backTop').onclick=leaveShop;
 const INK='#4a2f3c';
 function isoSVG(U,fn){const polys=[];let X0=1e9,X1=-1e9,Y0=1e9,Y1=-1e9;const P=(x,y,z)=>{const px=(x-z)*.866*U,py=(x+z)*.5*U-y*U;X0=Math.min(X0,px);X1=Math.max(X1,px);Y0=Math.min(Y0,py);Y1=Math.max(Y1,py);return px.toFixed(1)+','+py.toFixed(1)};
@@ -246,7 +252,7 @@ const arrIn=()=>eio(span(.55,2.25));
 /* kitchen up from the clouds, its neighbours down and up in turn; the one you land on goes first */
 const arrY=i=>{const o=(i-nav+PLATS.length)%PLATS.length,a=o*.28;return (o%2?30:-34)*(aspect<1?1.7:1)*(1-glide(span(a,a+1.7)))};
 function arrive(){let last=0;try{last=+localStorage.getItem('township-arrived')||0;localStorage.setItem('township-arrived',Date.now())}catch(e){}
- if(calm||mode!=='town'||Q.has('manual')&&!Q.has('intro'))return;arr={t:0,sp:Date.now()-last<6*36e5?1.9:1};document.body.classList.add('arriving','hud1','hud2')}
+ if(calm||mode!=='town'||Q.has('manual')&&!Q.has('intro'))return;arr={t:.3,sp:Date.now()-last<6*36e5?1.9:1};document.body.classList.add('arriving','hud1','hud2')}
 function tickArrive(dt){arr.t+=dt*arr.sp;if(arr.t>1.35)document.body.classList.remove('hud1');if(arr.t>1.75)document.body.classList.remove('hud2');if(arr.t>=ARR_END){arr=null;document.body.classList.remove('arriving');ui.refresh()}}
 for(const e of ['pointerdown','keydown'])addEventListener(e,()=>{if(arr)arr.t=ARR_END},true);
 
@@ -261,7 +267,7 @@ function update(dt){T+=dt;U.uTime.value=T;if(arr)tickArrive(dt);
  else{const it=isBuilt(curShop);if(it){it.life.forEach(f=>f(T));if(it.hop>0){it.hop-=dt*1.4;it.staff.position.y=.06+Math.abs(Math.sin(it.hop*9))*.25*Math.max(0,it.hop)}}}
  for(const s of ST.spinners)s.o.rotation.y=T*s.sp;
  for(const s of [...ST.shopDefs.filter(s=>s.click),bankDef]){const on=hover===s.id,g=s.group;s.gl=(s.gl||0)+((on?1:0)-(s.gl||0))*Math.min(1,dt*12);g.position.y=s.gl*.14;if(g.userData.mat)g.userData.mat.userData.glow.value=s.gl*.07}
- for(const p of pins){p.k+=((hover===p.key?1.22:1)-p.k)*Math.min(1,dt*14);p.sp.visible=mode==='town'&&!vacant(p.key);p.sp.position.y=p.y+Math.sin(T*2.4+p.sp.position.x)*.09;const z=p.s*p.k*pinS*(arr?pop(span(1.5+p.o*.07,1.85+p.o*.07)):1);if(z<=0)p.sp.visible=false;p.sp.scale.set(z,z*1.0625,1)}
+ for(const p of pins){p.k+=((hover===p.key?1.22:1)-p.k)*Math.min(1,dt*14);p.sp.visible=stage==='town'&&mode==='town'&&!vacant(p.key);p.sp.position.y=p.y+Math.sin(T*2.4+p.sp.position.x)*.09;const z=p.s*p.k*pinS*(arr?pop(span(1.5+p.o*.07,1.85+p.o*.07)):1);if(z<=0)p.sp.visible=false;p.sp.scale.set(z,z*1.0625,1)}
  for(const g of glows)g.material.opacity=.93+Math.sin(T*9)*.05*(Math.sin(T*.7)>.92?4:1);
  const off=new THREE.Vector3();if(mode==='shop'&&!ITEMS[curShop]&&!SHEET)off.set(2.2,0,-2.2);
  if(arr)off.addScaledVector(STEP,.36*Math.min(1,aspect/1.3)*(1-arrIn()));const tgt=camT.clone().add(off);const ks=dirK>0?dirK:(mode==='shop'?1:0);cam.zoom=zoomCur*(SHEET?ZF*(1+.6*ks):Math.min(1,ZF*(1+.3*ks)))*(arr?.5+.5*arrIn():1);cam.updateProjectionMatrix();_d.lerpVectors(CAM_DIR,frontTo,dirK);cam.position.copy(tgt).add(_d);cam.lookAt(tgt);
@@ -276,12 +282,27 @@ function update(dt){T+=dt;U.uTime.value=T;if(arr)tickArrive(dt);
  scene.updateMatrixWorld();for(const p of PLATS)syncEnv(p.env);for(const it of allInteriors())if(it.root.visible)syncEnv(it.env);
  tickParticles(T,dt,now.n,near)}
 let pinS=1;const pinSize=()=>{pinS=SHEET?1.5:1};addEventListener('resize',pinSize);pinSize();
-/* if a device can't keep up, lower the pixel ratio a step at a time */
-let slow=0,seen=0;function frame(){const dt=clockT.getDelta();update(Math.min(dt,.05));renderer.render(scene,cam);if(++seen>40&&!document.hidden){slow=dt>.03&&dt<.3?slow+1:Math.max(0,slow-.5);if(slow>40&&PR>1){PR=Math.max(1,PR-.35);slow=0;seen=0;resize()}}requestAnimationFrame(frame)}
+/* if a device can't keep up, lower the pixel ratio a step at a time: before drawing, because a new size empties the picture */
+let slow=0,seen=0;function frame(){requestAnimationFrame(frame);const dt=clockT.getDelta();if(stage==='closed')return;
+ if(stage==='town'&&!arr&&++seen>40&&!document.hidden){slow=dt>.03&&dt<.3?slow+1:Math.max(0,slow-.5);if(slow>40&&PR>1){PR=Math.max(1,PR-.35);slow=0;seen=0;resize()}}
+ update(Math.min(dt,.05));renderer.render(scene,cam)}
+/* ---------- the opening ----------
+   sky: only clouds and a card to fill in. closed: the curtain of clouds covers everything while the town gets ready.
+   town: the clouds have parted and the platforms float in. It happens once for each visit. */
+let stage=mode==='town'&&(!Q.has('manual')||Q.has('intro'))&&!/^#(?!street$|garden$|bank$)./.test(location.hash)?'closed':'town',curtain=null,opened=null,ready;const booted=new Promise(r=>ready=r),nextFrame=()=>new Promise(r=>{const t=setTimeout(r,200);requestAnimationFrame(()=>{clearTimeout(t);r()})});
+const showPlats=on=>PLATS.forEach(p=>p.root.visible=on);
+function sky0(){stage='sky';showPlats(false);document.body.classList.add('hud1','hud2')}
+function openSky(){if(stage==='closed'&&!opened&&curtain){sky0();curtain.open()}}
+function openTown(){if(stage==='town'&&!opened)return Promise.resolve();return opened||=(async()=>{await booted;await curtain.close();stage='closed';ui.uncard();
+ // everything heavy happens here, out of sight: closing past days, painting tickets, sending it all to the graphics card
+ await Promise.race([ui.tick(),new Promise(r=>setTimeout(r,2500))]);await warm();
+ stage='town';$('.ui').inert=false;arrive();if(!arr)document.body.classList.remove('hud1','hud2');update(0);renderer.render(scene,cam);renderer.getContext().finish();await nextFrame();clockT.getDelta();curtain.open();if(!arr)ui.refresh()})()}
+/* draw what the arrival shows once, a platform at a time, so nothing stutters while it moves */
+async function warm(f){for(const i of [nav,(nav+1)%4]){PLATS.forEach((p,j)=>p.root.visible=j===i);camT.copy(PLATS[i].pos);update(0);renderer.render(scene,cam);await(f?f(i):nextFrame())}showPlats(true);camT.copy(PLATS[nav].pos)}
 /* ---------- the panels get the town handed over ---------- */
 const at=k=>typeof k==='string'?$(k):k;
 const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookSel,keyboard:!COARSE,setTod:i=>setTod(i),tod:()=>tod,times:TOD.map((t,i)=>[i,t.label]),bankPaint:updateBank,coinText:setCoinText,
- leave:leaveShop,here:()=>curShop,busy:()=>mode==='busy'||!!arr,opening:()=>mode==='busy'&&!!curShop,atTicket:()=>curShop==='rail'||mode==='busy',
+ leave:leaveShop,here:()=>curShop,busy:()=>mode==='busy'||!!arr||stage!=='town',veiled:()=>stage!=='town',sky:openSky,open:openTown,opening:()=>mode==='busy'&&!!curShop,atTicket:()=>curShop==='rail'||mode==='busy',
  go:id=>{if(ITEMS[id]){if(id===curShop)return ui.render(id);if(mode==='town')setNav(ITEMS[id].pi);enterItem(id)}else enterShop(id)},
  fly:(a,b,c)=>flyBlock(at(a),at(b),c),
  cheer:s=>{chef.cheer=2.4;if(s)burst(PL.kitchen,s.x,2.9,.7,46,['#f2b632','#ffe08a','#e98a78','#fff6ee','#5fbf6c'],{up:4,s:.11})},
@@ -296,10 +317,9 @@ for(let i=0;i<300;i++){ST.tickTraffic(.05);ST.tickPeds(.05,i*.05)}
 const h=location.hash.slice(1);
 if(h==='street')setNav(1,true);else if(h==='garden')setNav(2,true);else if(h==='bank')setNav(3,true);
 else if((SHOPS[h]&&h!=='bank')||h==='bankin'){const id=h==='bankin'?'bank':h;setNav(entryPlat(id),true);const it=getInt(id);curShop=id;mode='shop';document.body.classList.add('inshop');PLATS.forEach(p=>p.root.visible=false);camT.copy(it.pos);camGoal.copy(it.pos);zoomCur=zoomGoal=IZ;renderPanel(id);$('#panel').classList.add('on')}
-// draw what the arrival shows once behind the loading card, a platform at a time, so nothing stutters while it moves
-if(mode==='town'){for(const i of [nav,(nav+1)%4]){PLATS.forEach((p,j)=>p.root.visible=j===i);camT.copy(PLATS[i].pos);update(0);renderer.render(scene,cam);await step(i===nav?95:98)}
- PLATS.forEach(p=>p.root.visible=true);camT.copy(PLATS[nav].pos)}
+if(mode==='town')await warm(i=>step(i===nav?95:98));
 update(0);await step(100);
-window.__town={audit:ST.audit,scene,THREE,tod:()=>({...now}),setNav,enterShop,enterItem,leaveShop,setTod,info:()=>renderer.info.render,state:()=>({mode,nav,curShop}),arriving:()=>arr&&arr.t,ui,step:s=>{for(let i=0;i<s*20;i++)update(.05)},render:()=>renderer.render(scene,cam),update,getInt};
-arrive();if(arr)update(0);renderer.render(scene,cam);$('#load').classList.add('off');setTimeout(()=>$('#load').remove(),500);
+window.__town={audit:ST.audit,scene,THREE,tod:()=>({...now}),setNav,enterShop,enterItem,leaveShop,setTod,info:()=>renderer.info.render,state:()=>({mode,nav,curShop}),arriving:()=>arr&&arr.t,stage:()=>stage,ui,step:s=>{for(let i=0;i<s*20;i++)update(.05)},render:()=>renderer.render(scene,cam),update,getInt};
+if(stage!=='town'){curtain=makeCurtain(photograph(),now.mid.map((v,i)=>Math.round(255*(v*.75+now.top[i]*.25))).join(' '),calm);$('.ui').inert=true;if(ui.asking())sky0();else{showPlats(false);document.body.classList.add('hud1','hud2');curtain.now()}}
+update(0);renderer.render(scene,cam);ready();$('#load').classList.add('off');setTimeout(()=>$('#load').remove(),500);
 if(!Q.has('manual'))frame();

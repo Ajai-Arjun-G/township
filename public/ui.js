@@ -18,8 +18,9 @@ const need=()=>{if(live())return true;T.toast(store.state==='signedout'?'Sign in
 /* ---------- the town shows the saved data ---------- */
 function refresh(){const st=$('#status'),w=W();document.body.classList.toggle('live',live());
  st.textContent=store.state==='signedout'?'sign in to save':store.state==='slow'||store.state==='lost'?'can\'t reach your data':!store.ready?'opening':toDay(w);
- if(store.state==='recovery')return door('newpass');if(!store.ready){if(store.state==='nosetup')sheet('nosetup');else if(store.state==='signedout'){if(!DOORS[sheetOn]){door(known()||store.note?'signin':'signup',store.note);store.note=''}}else if(DOORS[sheetOn])closeSheet();return}
- been();if(!X.set){sheet('setup');return}if(sheetOn==='setup'||DOORS[sheetOn])closeSheet();
+ if(store.state==='recovery'){T.sky();return door('newpass')}if(!store.ready){if(store.state==='nosetup')sheet('nosetup');else if(store.state==='signedout'){if(!DOORS[sheetOn]){door(known()||store.note?'signin':'signup',store.note);store.note=''}}else if(DOORS[sheetOn]&&!T.veiled())closeSheet();
+  if(asking())T.sky();else if(/^(slow|lost)$/.test(store.state))T.open();return}
+ been();if(!X.set){sheet('setup');T.sky();return}if(T.veiled())T.open();else uncard();
  const list=R.dayTickets(X,w),t=R.tally(X,w),b=bal();
  if(!T.atTicket())fillRail(list);else SLOTS.forEach(s=>{if(s.task){const q=find(s.task.id);if(q)s.task=view(q)}});
  SLOTS.forEach((s,i)=>paint('slot'+i,s.task,()=>drawTicket(s)));
@@ -133,7 +134,7 @@ const tallyRows=t=>[['Dishes',t.take],t.extra&&['Weekend, all served',t.extra],t
 
 /* ---------- settings ---------- */
 const hourSel=(k,a,b,v)=>`<select id="f${k}" data-f="${k}">${Array.from({length:b-a+1},(_,i)=>a+i).map(h=>`<option value="${h}" ${h===+v?'selected':''}>${R.hourName(h)}</option>`).join('')}</select>`;
-/* the settings menu: a card over the town, from the gear at the top */
+/* the settings menu: a card over the town, from the gear at the bottom right */
 function settings(){if(!need())return;const h=R.hoursFor(X.set,R.addDays(W(),1)),was={pool:X.set.pool,open:h.open,close:h.close};
  sheet('settings',`<header class="bar"><h3>Settings</h3><button class="x" id="gX" aria-label="Close settings">×</button></header>
  <h5>Your town</h5><label class="f">Cash pool each month<input type="number" id="fPool" inputmode="numeric" min="1" max="10000000" value="${esc(was.pool)}"></label>
@@ -216,9 +217,11 @@ function sheet(kind,html,wire){if(sheetOn===kind)return;sheetOn=kind;const s=$('
  if(kind==='nosetup')html='<h3>Nearly there</h3><p>This town has no database yet. Fill in config.js with the address and public key of your Supabase project.</p>';
  if(kind==='setup'){html=`<h3>Open your kitchen</h3><p>The cash pool is real money you set aside each month. The more you finish, the more of it you keep. The rest goes on treats for friends.</p><p class="sub">Your days start counting from here. Hours can change any day, the amount from next month.</p><label class="f">Real money in the pool each month<input type="number" id="uPool" inputmode="numeric" min="1" max="10000000" value="3000"></label><p class="sub" id="uNote"></p><div class="row two"><label class="f">Opens<select id="uOpen">${Array.from({length:13},(_,h)=>`<option value="${h}" ${h===6?'selected':''}>${R.hourName(h)}</option>`).join('')}</select></label><label class="f">Closes<select id="uClose">${Array.from({length:10},(_,i)=>i+15).map(h=>`<option value="${h}" ${h===23?'selected':''}>${R.hourName(h)}</option>`).join('')}</select></label></div><button class="back go" id="uGo">Open the kitchen</button>`;
   wire=()=>{const g=()=>({pool:Math.round(+$('#uPool').value),hours:[{from:'2000-01-01',open:+$('#uOpen').value,close:+$('#uClose').value}]}),n=()=>{const q=g(),w=R.workday(q),m=R.monthOf(w),k=R.dim(m)-Number(w.slice(8))+1;$('#uNote').textContent=q.pool>0?`${R.monthName(m)} counts ${k===R.dim(m)?'in full':`only the ${pl(k,'day')} left, so ${fmt(q.pool/R.dim(m)*k)} is in play`}.`:''};n();$('#uPool').oninput=n;$('#uClose').onchange=n;
-   $('#uGo').onclick=async()=>{const q=g();if(!(q.pool>0))return bad('#uPool');const w=R.workday(q),m=R.monthOf(w);$('#uGo').disabled=true;try{await put('months',m,{month:m,from:w,pool:q.pool,wallet:0,save:0,run:0,owed:0});await put('set','main',{...q,start:w,thru:R.addDays(w,-1),seen:R.addDays(w,-1)});closeSheet();refresh();T.toast('Your kitchen is open. Print your first ticket.')}catch(e){$('#uGo').disabled=false}}}}
+   $('#uGo').onclick=async()=>{const q=g();if(!(q.pool>0))return bad('#uPool');const w=R.workday(q),m=R.monthOf(w);$('#uGo').disabled=true;try{await put('months',m,{month:m,from:w,pool:q.pool,wallet:0,save:0,run:0,owed:0});await put('set','main',{...q,start:w,thru:R.addDays(w,-1),seen:R.addDays(w,-1)});refresh();T.open().then(()=>T.toast('Your kitchen is open. Print your first ticket.'))}catch(e){$('#uGo').disabled=false}}}}
  s.innerHTML=`<div class="chip box">${html}</div>`;s.classList.add('on');wire&&wire()}
 function closeSheet(){sheetOn=false;$('#sheet').classList.remove('on')}
+/* cards that stand in front of the town; they stay up until the clouds have covered them */
+const uncard=()=>{if(sheetOn==='setup'||DOORS[sheetOn])closeSheet()},asking=()=>/^(signedout|recovery|nosetup)$/.test(store.state)||sheetOn==='setup';
 /* the front door: sign in, open a new town, forgotten password */
 /* someone who has never signed in here is shown the way in for new people first */
 const known=()=>{try{return !!localStorage.getItem('township-been')}catch(e){return true}},been=()=>{try{localStorage.setItem('township-been','1')}catch(e){}};
@@ -245,12 +248,13 @@ function news(){const seen=X.set.seen||X.set.thru;if(seen>=X.set.thru||T.busy()|
  ${mo?`<div class="card"><h4><span>${R.monthName(R.prevMonth(mo.month))} is done</span></h4><div class="sub">You saved ${fmt(mo.last.saved)}. ${fmt(mo.last.friends)} goes to friends, and the pot now holds ${fmt(mo.owed)}. Your allowance of ${mo.allow} coins is in the jar${mo.interest?`, with ${mo.interest} in interest on your savings`:''}${mo.debt?`, less ${mo.debt} for your debt`:''}.</div></div>`:''}<button class="back go" id="ok">Start the day</button>`,()=>{$('#ok').onclick=()=>{if(sum)T.fly('#ok','#wCoins');closeSheet();done()}})}
 
 /* ---------- start ---------- */
-async function tick(){if(live()){await settle();refresh()}}
+let closing=null;const close=()=>closing||=settle().finally(()=>{closing=null});
+async function tick(){if(live()){await close();refresh()}}
 /* sync normally arrives on its own; reading again every few minutes covers a dropped connection */
 const sync=()=>{if(live()&&!document.hidden)reload()};
-async function start(){connect(()=>{refresh();if(live())settle().then(r=>r&&refresh())},()=>T.toast('That did not save. Check your connection.')).catch(e=>{console.error(e);store.state='lost';refresh()});
+async function start(){connect(()=>{refresh();if(live())close().then(r=>r&&refresh())},()=>T.toast('That did not save. Check your connection.')).catch(e=>{console.error(e);store.state='lost';refresh()});
  setInterval(tick,30000);setInterval(sync,180000);document.addEventListener('visibilitychange',()=>document.hidden||tick());}
-return {start,refresh,openTicket,openTask,openGoal,isForm:()=>!!draft,cancel,ready:live,tick,
+return {start,refresh,openTicket,openTask,openGoal,isForm:()=>!!draft,cancel,ready:live,tick,uncard,asking,
  render:id=>{look=null;current=null;if($('#items'))$('#items').scrollTop=0;
   if(id==='rail')show(renderRail);else if(id==='new')show(()=>draft?taskForm():renderBook());else if(id==='book')show(renderBook);else if(id==='jar')show(renderJar);else if(R.PLOTS[id])show(()=>renderPlot(id));else show(()=>renderShop(id))},
  closed:()=>{current=null;openId=null;look=null;draft=null;gift=false;lastBuy=null;$('#panel').classList.remove('form');refresh()}}}
