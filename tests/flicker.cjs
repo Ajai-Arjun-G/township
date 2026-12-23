@@ -1,0 +1,16 @@
+/* Finds pairs of visible faces in different colours that lie in the same plane and overlap: they flicker as the platforms bob.
+   Needs dev/stack.mjs running. Prints one line per pair and fails when there are any. */
+(async()=>{const {p,b}=await require('./helper.cjs').open(0,{width:500,height:320});await p.goto('http://localhost:8123/index.html?manual&tod=0');await p.waitForFunction(()=>window.__town);
+const out=await p.evaluate(()=>{const {scene,THREE,getInt}=__town,V=(...a)=>new THREE.Vector3(...a);for(const id of ['diner','burger','bakery','bank'])getInt(id).root.visible=true;scene.updateMatrixWorld(true);const roots=[...scene.children].filter(c=>c.isGroup),res=[];
+ for(const [ri,root] of roots.entries()){const Q=new Map(),meshes=[];root.traverse(o=>{const g=o.isMesh&&o.geometry;if(!g||!g.attributes.aC||!g.index||o.renderOrder===2)return;meshes.push(o);const P=g.attributes.position,N=g.attributes.normal,C=g.attributes.aC,M=g.attributes.aM,ix=g.index.array,nm=new THREE.Matrix3().getNormalMatrix(o.matrixWorld),n=V(),v=V();
+   for(let i=0;i<ix.length;i+=3){n.fromBufferAttribute(N,ix[i]).applyMatrix3(nm).normalize();const ax=Math.abs(n.x)>.999?0:Math.abs(n.y)>.999?1:Math.abs(n.z)>.999?2:-1;if(ax<0||n.getComponent(ax)<0)continue;
+    const t=[0,1,2].map(k=>v.fromBufferAttribute(P,ix[i+k]).applyMatrix4(o.matrixWorld).toArray()),a=[0,1,2].filter(k=>k!==ax),r=[Math.min(...t.map(q=>q[a[0]])),Math.max(...t.map(q=>q[a[0]])),Math.min(...t.map(q=>q[a[1]])),Math.max(...t.map(q=>q[a[1]]))],y=t[0][ax],key=ax+':'+Math.round(y/.002);
+    if((r[1]-r[0])*(r[3]-r[2])<1e-4)continue;const c=[C.getX(ix[i]),C.getY(ix[i]),C.getZ(ix[i]),M.getX(ix[i])].map(q=>Math.round(q*255)),f={ax,y,r,c,a,z:g.attributes.aZ.getX(ix[i]),id:c.join()};(Q.get(key)||Q.set(key,[]).get(key)).push(f)}});
+  const ray=new THREE.Raycaster(),seen=new Set(),dirs=[V(1,.82,1).normalize(),V(.12,.32,1).normalize()];
+  for(const l of Q.values()){l.sort((a,b)=>a.r[0]-b.r[0]);for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length&&l[j].r[0]<l[i].r[1];j++){const A=l[i],B=l[j];if(A.id===B.id||A.z!==B.z)continue;const o=[Math.max(A.r[0],B.r[0]),Math.min(A.r[1],B.r[1]),Math.max(A.r[2],B.r[2]),Math.min(A.r[3],B.r[3])];const w=o[1]-o[0],h=o[3]-o[2];if(w<.012||h<.012)continue;
+    const c=V();c.setComponent(A.ax,A.y);c.setComponent(A.a[0],(o[0]+o[1])/2);c.setComponent(A.a[1],(o[2]+o[3])/2);const key=[A.ax,...c.toArray().map(q=>q.toFixed(2))].join();if(seen.has(key))continue;
+    if(!dirs.some(d=>{if(d.getComponent(A.ax)<.2)return false;ray.set(c.clone().addScaledVector(d,60),d.clone().negate());const x=ray.intersectObjects(meshes,false)[0];return x&&x.distance>59.98}))continue;seen.add(key);
+    const L=root.worldToLocal(c.clone());let kid=root.children.find(k=>k.position.lengthSq()>0);const loc=kid&&root.children.length<4?kid.worldToLocal(c.clone()):L;
+    res.push({root:ri,face:'xyz'[A.ax],at:loc.toArray().map(q=>+q.toFixed(2)).join(' '),size:w.toFixed(2)+'x'+h.toFixed(2),area:w*h,cols:[A,B].map(q=>'#'+q.c.slice(0,3).map(z=>z.toString(16).padStart(2,'0')).join('')+'/'+q.c[3]).join(' ')})}}}
+ return res.sort((a,b)=>b.area-a.area)});
+for(const r of out)console.log(r.root,r.face,'at',r.at,'size',r.size,r.cols);console.log(out.length,'flickering pairs');await b.close();process.exit(out.length?1:0)})().catch(e=>{console.log(e);process.exit(2)})

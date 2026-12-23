@@ -29,6 +29,7 @@ function refresh(){const st=$('#status'),w=W();document.body.classList.toggle('l
  $('#coins').textContent=fmt(b.wallet);$('#coins').classList.toggle('red',b.wallet<0);$('#coinsSub').textContent=t.pay?`+${t.pay} at ${closeAt()}`:'coins';$('#pool').textContent=fmt(b.saved);$('#poolSub').textContent=`saved of ${fmt(b.total)}`;
  paint('jars',[Math.ceil(b.wallet/25),Math.round(b.saved/b.pool*6)],()=>T.jars(b.wallet,b.saved/b.pool));
  const dishes=list.filter(R.isDish),n=dishes.filter(q=>q.servedOn).length,open=R.shopOpen(X);
+ const wait=list.filter(q=>!q.servedOn).length;$('#rail').hidden=!list.length;$('#rail').textContent=`Tickets ${list.length-wait}/${list.length}`;
  T.subs({kitchen:!list.length?isOff(w)?'A day off. Your streak is safe.':'No tickets yet. What is cooking today?':dishes.length?`${n} of ${pl(dishes.length,'dish','dishes')} served.${t.pay?` ${t.pay} coins land at ${closeAt()}.`:''}`:`${pl(list.length,'habit')} on the rail.`,
   street:open?'The shops are open. Tap one to look inside.':`Back shortly: the shops open once today's dishes are served, or at ${closeAt()}.`,
   garden:Object.keys(X.goals).length?'Slow dishes. Tap a plot to log progress.':'Pick a plot and start something slow.',bank:`${fmt(b.saved)} saved, ${fmt(b.friends)} to friends, ${fmt(b.left)} still open.`});
@@ -43,7 +44,7 @@ const goalsIn=p=>Object.values(X.goals).filter(g=>g.plot===p).sort((a,b)=>(!!a.d
 
 /* ---------- panel shell ---------- */
 let current=null;
-function shell(logo,bg,title,sub,body,foot='',back='‹ Back to Township'){const sc=$('#items')?.scrollTop||0,p=$('#panel');p.classList.toggle('form',!!draft);
+function shell(logo,bg,title,sub,body,foot='',back='‹ Back to Township'){const sc=$('#items')?.scrollTop||0,p=$('#panel');p.classList.toggle('form',!!draft);p.classList.remove('tall');
  const html=`<header><div class="logo" style="background:${bg}">${logo}</div><div><h3>${title}</h3><div class="sub">${sub}</div></div></header><div id="items">${body}</div><footer>${foot}${draft?'':`<button class="back" id="bk">${back}</button>`}</footer>`;
  // unchanged content stays as it is, so an open page or a half-pressed button survives a refresh
  if(p.dataset.v!=='1'||p.html!==html||draft){p.innerHTML=html;p.html=html;p.dataset.v='1';T.hookSel()}if($('#bk'))$('#bk').onclick=()=>look?(look=null,rerender()):T.leave();$('#items').scrollTop=sc}
@@ -61,17 +62,29 @@ function serve(t,el){const w=W(),slot=SLOTS.find(s=>s.task&&s.task.id===t.id),wa
  quiet(ensure(t,d));const c=R.taskCoins({...t,...d},w);T.fly(el,'#wCoins');if(R.isDish(t))T.fly(el,'#wCash','g');T.cheer(slot);
  const q=R.dayTickets(X,w).filter(R.isDish),all=q.length&&q.every(k=>k.servedOn);T.toast(all&&R.isDish(t)&&!was?'Every dish is served. The shops are open!':`${R.dishOf(t,w).dish} served. +${c} at ${closeAt()}`)}
 function unserve(t,steps){if(t.hid){const h=X.habits[t.hid];if(h&&h.last===t.servedOn)quiet(patch('habits',h.id,{last:h.wasLast||null,streak:h.wasStreak||0}))}quiet(patch('tasks',t.id,{servedOn:null,at:null,steps:steps||t.steps}))}
-function renderTask(id){if(!live())return waiting();const t=find(id);if(!t){look=null;return shell(ic('ticket'),'#fde3c8','Ticket gone','It was taken off the rail',empty('Nothing here','This ticket was deleted or its day has closed.'))}
- const w=W(),D=R.dishOf(t,t.servedOn||w),late=R.lateDays(t,w),c=R.taskCoins(t,w),n=t.steps.length,k=t.steps.filter(s=>s.d).length,h=t.hid&&X.habits[t.hid],soon=!t.servedOn&&t.plan>w;
- const notes=[];if(late&&!t.servedOn)notes.push(`${pl(late,'day')} late, so it pays ${Math.round(R.lateFactor(t,w)*100)}%`);if(h){notes.push(REPEAT[h.repeat]);const s=R.runNow(h,w,isOff);if(t.servedOn?s>1:s>2)notes.push(`${t.servedOn?s:s-1} in a row`)}if(soon)notes.push('Planned for '+dayWord(t.plan));
- shell(ic('ticket'),'#fff3c9',esc(t.t),`${D.station} · ${D.dish}`,`<div class="card ${t.servedOn?'served':''}"><h4><span>${t.servedOn?'Served':n?`${n-k} ${n-k===1?'step':'steps'} left`:R.SIZES[t.size].n}</span><em>+${c}</em></h4>${n?cells(n,k):''}
+/* one ticket as a card: steps to tick always, everything else once it is opened */
+function ticketCard(t,open,solo){const w=W(),D=R.dishOf(t,t.servedOn||w),late=R.lateDays(t,w),c=R.taskCoins(t,w),n=t.steps.length,k=t.steps.filter(s=>s.d).length,h=t.hid&&X.habits[t.hid],soon=!t.servedOn&&t.plan>w,notes=[];
+ if(late&&!t.servedOn)notes.push(`${pl(late,'day')} late, so it pays ${Math.round(R.lateFactor(t,w)*100)}%`);if(h){notes.push(REPEAT[h.repeat]);const s=R.runNow(h,w,isOff);if(t.servedOn?s>1:s>2)notes.push(`${t.servedOn?s:s-1} in a row`)}if(soon)notes.push('Planned for '+dayWord(t.plan));if(t.servedOn)notes.push(`Its coins land in the jar at ${closeAt()}`);
+ const head=`<span>${esc(t.t)}</span><em>${t.servedOn?'served ✓':'+'+c}</em>`;
+ return `<div class="card ticket ${t.servedOn?'served':''} ${open?'open':''}" data-id="${esc(t.id)}"><div class="top">${n||solo&&soon?'':`<input type="checkbox" data-k="all" aria-label="Serve ${esc(t.t)}" ${t.servedOn?'checked':''}>`}${solo?`<h4>${head}</h4>`:`<button class="th" data-a="open" aria-expanded="${open}"><h4>${head}</h4></button>`}</div><div class="sub">${D.station} · ${D.dish}${n?` · ${k} of ${n}`:''}</div>${n?cells(n,k):''}
  ${t.steps.map((s,i)=>`<div class="stepbox ${s.d?'done':''}"><label><input type="checkbox" data-k="${i}" ${s.d?'checked':''}><span>${esc(s.t)}</span></label></div>`).join('')}
- ${notes.length?`<div class="sub note">${notes.join('. ')}.</div>`:''}${t.servedOn?`<div class="sub note">Its coins land in the jar at ${closeAt()}.</div><button class="mini plain" data-a="undo">Not done yet</button>`:n?'':'<button class="mini" data-a="serve">Serve it</button>'}</div>
- <div class="row"><button class="mini plain" data-a="edit">Edit</button>${t.hid||t.servedOn?'':`<button class="mini plain" data-a="move">${soon?'Do it today':'Move to tomorrow'}</button>`}${t.servedOn&&t.hid?'':`<button class="mini plain" data-a="del" data-sure="${t.hid?'Tap again to stop':'Tap again to delete'}">${t.hid?'Stop repeating':'Delete'}</button>`}</div>`);
- $('#items').onchange=e=>{const i=e.target.dataset.k;if(i==null)return;const q=find(id);if(!q)return;const steps=q.steps.map((s,j)=>j===+i?{...s,d:e.target.checked}:s);if(q.servedOn){if(!e.target.checked)unserve(q,steps);return}if(steps.every(s=>s.d))serve(q,e.target);else quiet(ensure(q,{steps}))};
- act({serve:b=>serve(find(id),b),undo:()=>{const q=find(id);unserve(q,q.steps.map((s,i)=>i===q.steps.length-1?{...s,d:false}:s))},edit:()=>openTask(find(id)),
-  move:()=>{const q=find(id);if(soon)quiet(patch('tasks',id,{plan:w,first:w}));else{quiet(patch('tasks',id,{plan:R.addDays(w,1)}));T.toast('Moved to tomorrow. It loses 10% for each late day.')}look?(look=null,rerender()):T.leave()},
-  del:()=>{if(t.hid){if(!t.virtual)quiet(del('tasks',t.id));quiet(patch('habits',t.hid,{end:w}))}else quiet(del('tasks',id));look?(look=null,rerender()):T.leave()}})}
+ ${solo&&soon&&!n?'<button class="mini" data-a="serve">Serve it</button>':''}
+ ${open?`${notes.length?`<div class="sub note">${notes.join('. ')}.</div>`:''}<div class="row">${t.servedOn?'<button class="mini plain" data-a="undo">Not done yet</button>':''}<button class="mini plain" data-a="edit">Edit</button>${t.hid||t.servedOn?'':`<button class="mini plain" data-a="move">${soon?'Do it today':'Move to tomorrow'}</button>`}${t.servedOn&&t.hid?'':`<button class="mini plain" data-a="del" data-sure="${t.hid?'Tap again to stop':'Tap again to delete'}">${t.hid?'Stop repeating':'Delete'}</button>`}</div>`:''}</div>`}
+/* gone: what to do when the ticket leaves this view */
+function ticketEvents(gone,more={}){const w=W(),of=e=>e.closest('[data-id]').dataset.id;
+ $('#items').onchange=e=>{const i=e.target.dataset.k;if(i==null)return;const q=find(of(e.target));if(!q)return;if(i==='all')return e.target.checked?serve(q,e.target):unserve(q);const steps=q.steps.map((s,j)=>j===+i?{...s,d:e.target.checked}:s);if(q.servedOn){if(!e.target.checked)unserve(q,steps);return}if(steps.every(s=>s.d))serve(q,e.target);else quiet(ensure(q,{steps}))};
+ act({serve:b=>serve(find(of(b)),b),undo:b=>{const q=find(of(b));unserve(q,q.steps.map((s,i)=>i===q.steps.length-1?{...s,d:false}:s))},edit:b=>openTask(find(of(b))),
+  move:b=>{const q=find(of(b));if(q.plan>w)quiet(patch('tasks',q.id,{plan:w,first:w}));else{quiet(patch('tasks',q.id,{plan:R.addDays(w,1)}));T.toast('Moved to tomorrow. It loses 10% for each late day.')}gone()},
+  del:b=>{const t=find(of(b));if(t.hid){if(!t.virtual)quiet(del('tasks',t.id));quiet(patch('habits',t.hid,{end:w}))}else quiet(del('tasks',t.id));gone()},...more})}
+/* one ticket on its own: the ones planned for later, opened from the recipe book */
+function renderTask(id){if(!live())return waiting();const t=find(id);if(!t){look=null;return shell(ic('ticket'),'#fde3c8','Ticket gone','It was taken off the rail',empty('Nothing here','This ticket was deleted or its day has closed.'))}
+ shell(ic('ticket'),'#fff3c9',esc(t.t),t.plan>W()?'Planned for '+dayWord(t.plan):'Recipe ticket',ticketCard(t,true,true));ticketEvents(()=>{look=null;rerender()})}
+/* the whole rail: every ticket of the day in one list */
+let openId=null,jump=false;
+function renderRail(){if(!live())return waiting();const w=W(),l=R.dayTickets(X,w),n=l.filter(t=>t.servedOn).length;
+ shell(ic('ticket'),'#fff3c9',"Today's tickets",l.length?`${n} of ${l.length} served · closes at ${closeAt()}`:toDay(w),`${l.map(t=>ticketCard(t,t.id===openId)).join('')||empty('Nothing on the rail','Add a task and it prints as a ticket.')}<button class="mini" data-a="add">+ Add a task</button>`);
+ $('#panel').classList.add('tall');ticketEvents(()=>{openId=null;rerender()},{open:b=>{const id=b.closest('[data-id]').dataset.id;openId=openId===id?null:id;rerender();$('#items').querySelector(`[data-id="${CSS.escape(id)}"] .th`)?.focus({preventScroll:true})},add:()=>openTask()});
+ if(jump){jump=false;const c=$('#items .ticket.open');if(c)$('#items').scrollTop=c.offsetTop-6}}
 
 /* ---------- forms ---------- */
 const seg=(k,o,v)=>`<div class="seg" data-seg="${k}" role="group">${o.map(([a,b,s])=>`<button type="button" data-v="${a}" aria-pressed="${a===v}">${b}${s?`<small>${s}</small>`:''}</button>`).join('')}</div>`;
@@ -83,10 +96,10 @@ function formEvents(onSeg,onType,save){const p=$('#items'),drawSteps=f=>{$('#ste
   else{const s=b.closest('[data-seg]');if(s&&b.dataset.v){s.querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b));onSeg(s.dataset.seg,b.dataset.v)}}}}
 const foot=s=>`<div class="row two"><button class="back light" id="cancel">Cancel</button><button class="back go" id="save">${s}</button></div>`;
 const bad=id=>{const e=$(id);e.classList.remove('shake');void e.offsetWidth;e.classList.add('shake');e.focus()};
-function cancel(){const d=draft;draft=null;$('#panel').classList.remove('form');if(d.kind==='task'&&!d.id&&!d.back)return T.leave();refresh()}
+function cancel(){const d=draft;draft=null;$('#panel').classList.remove('form');if(d.kind==='task'&&!d.id)return d.back?T.go(d.back):T.leave();refresh()}
 /* tickets come out of the printer */
 function openTask(t){if(!need())return;const w=W();if(t){draft={kind:'task',id:t.id,hid:t.hid,name:t.t,steps:t.steps.map(s=>({...s})),size:t.size,when:t.plan<=w?'today':t.plan===R.addDays(w,1)?'tomorrow':'pick',date:t.plan,plan:t.plan,repeat:'once',back:1};return taskForm()}
- draft={kind:'task',name:'',steps:[],size:'',when:'today',date:R.addDays(w,2),repeat:'once',back:T.here()==='book'};T.go('new')}
+ draft={kind:'task',name:'',steps:[],size:'',when:'today',date:R.addDays(w,2),repeat:'once',back:/^(book|rail)$/.test(T.here())&&T.here()};T.go('new')}
 function taskForm(){const d=draft;d.ph='A step';const guess=()=>R.gauge(d.name,d.steps.filter(s=>s.t.trim())),size=()=>d.size||guess();
  shell(ic('ticket'),'#fde3c8',d.id?'Edit ticket':'New ticket',d.id?d.hid?'Changes every repeat from today':'Coins adjust to match':'One task, one recipe',`<label class="f">What needs doing?<input type="text" id="fName" data-f="name" maxlength="80" value="${esc(d.name)}" placeholder="Mock interview" autocomplete="off" enterkeyhint="done"></label>
  <div class="f">Steps<div id="steps">${d.steps.map((s,i)=>stepRow(s,i,d.ph)).join('')}</div><button type="button" class="mini plain" id="addStep">+ Add a step</button></div>
@@ -100,7 +113,7 @@ function taskForm(){const d=draft;d.ph='A step';const guess=()=>R.gauge(d.name,d
   if(d.id){const o=X.tasks[d.id];if(o){const e={t,size:s,steps};if(o.servedOn&&steps.length&&steps.some(q=>!q.d))Object.assign(e,{servedOn:null,at:null});if(!o.servedOn&&!(d.when==='today'&&o.plan<=w)&&plan!==o.plan){e.plan=plan;if(o.first>=w||!o.first)e.first=plan}quiet(patch('tasks',d.id,e))}return refresh()}
   if(d.repeat!=='once'){quiet(put('habits',id,{t,size:s,steps:steps.map(q=>q.t),repeat:d.repeat,start:plan,made:Date.now(),streak:0,last:null}))}
   else quiet(put('tasks',id,{t,size:s,steps,plan,first:plan,made:Date.now()}));
-  $('#panel').classList.remove('form');const now=R.dayTickets(X,w).find(q=>q.id===id||q.hid===id);fillRail(R.dayTickets(X,w));refresh();const i=now?SLOTS.findIndex(q=>q.task&&q.task.id===now.id):-1;T.printed(i);T.toast(now?`Ticket printed: ${R.dishOf(now,w).dish}`:`Planned for ${dayWord(plan)}`);if(i>=0)T.go('task'+i);else T.go('book')});upd();
+  $('#panel').classList.remove('form');const now=R.dayTickets(X,w).find(q=>q.id===id||q.hid===id);fillRail(R.dayTickets(X,w));refresh();const i=now?SLOTS.findIndex(q=>q.task&&q.task.id===now.id):-1;T.printed(i);T.toast(now?`Ticket printed: ${R.dishOf(now,w).dish}`:`Planned for ${dayWord(plan)}`);if(now){openId=now.id;jump=true;T.go('rail')}else T.go('book')});upd();
  if(!d.id&&!d.name&&T.keyboard)$('#fName').focus()}
 
 /* ---------- recipe book ---------- */
@@ -113,18 +126,31 @@ function renderBook(){if(!live())return waiting();if(look)return renderTask(look
  ${next.length?'<h5>Coming up</h5>'+next.slice(0,20).map(q=>`<button class="line" data-a="see" data-id="${esc(q.id)}"><span>${esc(q.t)}</span><span>${dayWord(q.plan)}</span></button>`).join(''):''}
  ${reps.length?'<h5>Repeating</h5>'+reps.map(h=>`<div class="line"><span>${esc(h.t)}</span><button class="mini plain" data-a="stop" data-id="${esc(h.id)}" data-sure="Tap to stop">${REPEAT[h.repeat]}</button></div>`).join(''):''}
  ${past.length?'<h5>Earlier pages</h5>'+past.map(d=>`<details class="line"><summary><span>${toDay(d.day)}</span><span>${d.off&&!d.worked?'day off':`${d.served.length} served`} · +${d.pay}</span></summary><div class="sub">${[d.served.length?'Served: '+d.served.map(q=>esc(q.t)).join(', '):'',d.missed.length?'Left over: '+d.missed.map(esc).join(', '):'',d.gone.length?'Expired: '+d.gone.map(esc).join(', '):''].filter(Boolean).join('. ')}.</div></details>`).join(''):''}
- <h5>Rest and settings</h5><div class="row"><button class="mini plain" data-a="off" ${off?'':`data-sure="${price?`Tap again: ${price} coins`:'Tap again to rest'}"`}>${off?'Cancel day off':'Take the day off'}</button><button class="mini plain" data-a="set">Hours and pool</button></div><div class="sub note">${price&&!off?`Your 4 free days off are used. The next costs ${price} coins.`:`${Math.max(0,4-n)} of 4 free days off left this month. A day off keeps your streak and your share of the pool.`}</div>
- <div class="line account"><span>${esc(store.email)}</span><button class="mini plain" data-a="out" data-sure="Tap to sign out">Sign out</button></div>`);
- act({see:b=>openTicket(b.dataset.id),add:()=>openTask(),out:()=>{T.leave();auth.signOut()},set:()=>settingsForm(),stop:b=>quiet(patch('habits',b.dataset.id,{end:w})),off:()=>{if(off)return quiet(del('led','off_'+w));if(price&&bal().wallet-price< -R.DEBT)return T.toast('Not enough coins for an extra day off');quiet(put('led','off_'+w,{kind:'off',day:w,amt:price,at:Date.now()}));T.toast('Day off. See you tomorrow.')}})}
-function openTicket(id){const i=SLOTS.findIndex(s=>s.task&&s.task.id===id);if(i>=0&&T.here()!=='task'+i)return T.go('task'+i);look=id;rerender();$('#items').scrollTop=0}
+ <h5>Rest</h5><div class="row"><button class="mini plain" data-a="off" ${off?'':`data-sure="${price?`Tap again: ${price} coins`:'Tap again to rest'}"`}>${off?'Cancel day off':'Take the day off'}</button></div><div class="sub note">${price&&!off?`Your 4 free days off are used. The next costs ${price} coins.`:`${Math.max(0,4-n)} of 4 free days off left this month. A day off keeps your streak and your share of the pool.`}</div>`);
+ act({see:b=>openTicket(b.dataset.id),add:()=>openTask(),stop:b=>quiet(patch('habits',b.dataset.id,{end:w})),off:()=>{if(off)return quiet(del('led','off_'+w));if(price&&bal().wallet-price< -R.DEBT)return T.toast('Not enough coins for an extra day off');quiet(put('led','off_'+w,{kind:'off',day:w,amt:price,at:Date.now()}));T.toast('Day off. See you tomorrow.')}})}
+function openTicket(id){if(R.dayTickets(X,W()).some(t=>t.id===id)){openId=id;jump=true;return T.go('rail')}look=id;rerender();$('#items').scrollTop=0}
 const tallyRows=t=>[['Dishes',t.take],t.extra&&['Weekend, all served',t.extra],t.wage&&[`Wage, day ${t.streak}`,t.wage],t.bonus&&[`Tips ${t.pct}%${t.early?', early finish':''}`,t.bonus]].filter(Boolean).map(([a,b])=>`<div><span>${a}</span><b>+${b}</b></div>`).join('')+`<div class="sum"><span>Total</span><b>+${t.pay}</b></div>`;
 
 /* ---------- settings ---------- */
 const hourSel=(k,a,b,v)=>`<select id="f${k}" data-f="${k}">${Array.from({length:b-a+1},(_,i)=>a+i).map(h=>`<option value="${h}" ${h===+v?'selected':''}>${R.hourName(h)}</option>`).join('')}</select>`;
-function settingsForm(){const h=R.hoursFor(X.set,R.addDays(W(),1));draft={kind:'set',pool:X.set.pool,open:h.open,close:h.close,steps:[]};
- shell(ic('bank'),'#f2d27a55','Hours and pool','For your kitchen and your money',`<label class="f">Cash pool each month<input type="number" id="fPool" data-f="pool" inputmode="numeric" min="1" max="10000000" value="${esc(draft.pool)}"></label><div class="sub note">${R.monthName(M())} stays at ${fmt(bal().pool)}. A new amount starts next month.</div>
- <div class="row two"><label class="f">Opens${hourSel('open',0,12,h.open)}</label><label class="f">Closes${hourSel('close',15,24,h.close)}</label></div><div class="sub note">New hours start tomorrow. The day is tallied at closing time.</div>`,foot('Save'));
- formEvents(()=>{},()=>{},()=>{const p=Math.round(+draft.pool);if(!(p>0))return bad('#fPool');const from=R.addDays(W(),1),hours=[...(X.set.hours||[]).filter(q=>q.from!==from),{from,open:+draft.open,close:+draft.close}].slice(-6);draft=null;quiet(patch('set','main',{pool:p,hours}));T.toast('Saved');refresh()})}
+/* the settings menu: a card over the town, from the gear at the top */
+function settings(){if(!need())return;const h=R.hoursFor(X.set,R.addDays(W(),1)),was={pool:X.set.pool,open:h.open,close:h.close};
+ sheet('settings',`<header class="bar"><h3>Settings</h3><button class="x" id="gX" aria-label="Close settings">×</button></header>
+ <h5>Your town</h5><label class="f">Cash pool each month<input type="number" id="fPool" inputmode="numeric" min="1" max="10000000" value="${esc(was.pool)}"></label>
+ <div class="row two"><label class="f">Opens${hourSel('open',0,12,h.open)}</label><label class="f">Closes${hourSel('close',15,24,h.close)}</label></div>
+ <p class="sub">${R.monthName(M())} stays at ${fmt(bal().pool)}, and a new amount starts next month. New hours start tomorrow.</p><button class="back go" id="gSave" disabled>Save changes</button>
+ <h5>Time of day</h5>${seg('tod',T.times,T.tod())}
+ <h5>Account</h5><div class="line account"><span>${esc(store.email)}</span><button class="mini plain" id="gOut">Sign out</button></div>`,()=>{
+  const now=()=>({pool:Math.round(+$('#fPool').value),open:+$('#fopen').value,close:+$('#fclose').value}),upd=()=>{const n=now();$('#gSave').disabled=!Object.keys(was).some(k=>n[k]!==was[k])};
+  for(const k of ['#fPool','#fopen','#fclose'])$(k).oninput=upd;$('#gX').onclick=closeSettings;$('#gX').focus({preventScroll:true});
+  $('#gSave').onclick=()=>{const n=now();if(!(n.pool>0&&n.pool<=1e7))return bad('#fPool');const d={};if(n.pool!==was.pool)d.pool=n.pool;
+   if(n.open!==was.open||n.close!==was.close){const from=R.addDays(W(),1);d.hours=[...(X.set.hours||[]).filter(q=>q.from!==from),{from,open:n.open,close:n.close}]}
+   quiet(patch('set','main',d));closeSettings();T.toast('Saved');refresh()};
+  $('#sheet [data-seg=tod]').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#sheet [data-seg=tod]').querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b));T.setTod(+b.dataset.v)};
+  $('#gOut').onclick=e=>{const b=e.currentTarget;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap to sign out';return}b.disabled=true;b.textContent='Signing out';auth.signOut()}})}
+function closeSettings(){if(sheetOn!=='settings')return;closeSheet();$('#gear').focus({preventScroll:true});refresh()}
+$('#gear').onclick=settings;
+$('#sheet').addEventListener('pointerdown',e=>{if(e.target===e.currentTarget)closeSettings()});addEventListener('keydown',e=>{if(e.key==='Escape')closeSettings()});
 
 /* ---------- goals ---------- */
 const PIC={wine:'grapes',cheese:'cheese',cow:'cow',kimchi:'onggi'};
@@ -183,7 +209,7 @@ function renderBank(){if(!live())return waiting();if(draft)return giftForm();con
  <div class="card" style="margin-top:12px"><h4><span>Friends pot</span><em>${fmt(b.owed)}</em></h4><div class="sub">${b.owed>0?'Spend this on friends, however they like.':b.owed<0?'You have spent a little more than the pot holds.':'Empty so far.'}${b.carried?` Includes ${fmt(b.carried)} from earlier months.`:''}</div><button class="mini" data-a="gift">Log something you bought</button></div>
  ${gifts.map(l=>`<div class="line"><span>${esc(l.t)}${l.who?' for '+esc(l.who):''}</span><span>${fmt(l.amt)} ${R.monthOf(l.day)===m?`<button class="link" data-a="rm" data-id="${esc(l.id)}" data-sure="sure?">remove</button>`:''}</span></div>`).join('')}
  <button class="mini plain" data-a="set">Change the amount</button>`,'','‹ Back to the plaza');
- act({gift:()=>{draft={kind:'gift',t:'',who:'',amt:'',steps:[]};giftForm()},rm:e=>quiet(del('led',e.dataset.id)),set:()=>settingsForm()})}
+ act({gift:()=>{draft={kind:'gift',t:'',who:'',amt:'',steps:[]};giftForm()},rm:e=>quiet(del('led',e.dataset.id)),set:settings})}
 
 /* ---------- cards over the town: first visit, sign in, last night's bill ---------- */
 function sheet(kind,html,wire){if(sheetOn===kind)return;sheetOn=kind;const s=$('#sheet');
@@ -224,8 +250,7 @@ async function tick(){if(live()){await settle();refresh()}}
 const sync=()=>{if(live()&&!document.hidden)reload()};
 async function start(){connect(()=>{refresh();if(live())settle().then(r=>r&&refresh())},()=>T.toast('That did not save. Check your connection.')).catch(e=>{console.error(e);store.state='lost';refresh()});
  setInterval(tick,30000);setInterval(sync,180000);document.addEventListener('visibilitychange',()=>document.hidden||tick());}
-return {start,refresh,openTask,openGoal,isForm:()=>!!draft,cancel,ready:live,tick,
- render:id=>{look=null;current=null;if(draft&&draft.kind==='set')draft=null;
-  if(/^task/.test(id)){const s=SLOTS[+id.slice(4)],k=s.task&&s.task.id;show(()=>renderTask(k))}
-  else if(id==='new')show(()=>draft?taskForm():renderBook());else if(id==='book')show(renderBook);else if(id==='jar')show(renderJar);else if(R.PLOTS[id])show(()=>renderPlot(id));else show(()=>renderShop(id))},
- closed:()=>{current=null;look=null;draft=null;gift=false;lastBuy=null;$('#panel').classList.remove('form');refresh()}}}
+return {start,refresh,openTicket,openTask,openGoal,isForm:()=>!!draft,cancel,ready:live,tick,
+ render:id=>{look=null;current=null;if($('#items'))$('#items').scrollTop=0;
+  if(id==='rail')show(renderRail);else if(id==='new')show(()=>draft?taskForm():renderBook());else if(id==='book')show(renderBook);else if(id==='jar')show(renderJar);else if(R.PLOTS[id])show(()=>renderPlot(id));else show(()=>renderShop(id))},
+ closed:()=>{current=null;openId=null;look=null;draft=null;gift=false;lastBuy=null;$('#panel').classList.remove('form');refresh()}}}

@@ -75,9 +75,11 @@ function kitMaterial(env,{glass=false}={}){
  const m=new THREE.MeshStandardMaterial({color:'#fff',roughness:1,metalness:1,transparent:glass,depthWrite:!glass});
  m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,env.u,{uGlow:m.userData.glow,uAo:m.userData.ao});
   s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
-attribute vec4 aC;attribute vec4 aM;varying vec4 vKC;varying vec4 vKM;varying vec3 vKP;varying vec3 vKL;varying vec3 vKN;varying vec3 vKW;uniform mat4 uInv;`)
+attribute vec4 aC;attribute vec4 aM;attribute float aZ;varying vec4 vKC;varying vec4 vKM;varying vec3 vKP;varying vec3 vKL;varying vec3 vKN;varying vec3 vKW;uniform mat4 uInv;`)
   .replace('#include <begin_vertex>',`#include <begin_vertex>
 vKC=aC;vKM=aM;vKP=position;vKN=normal;vec4 kl=uInv*modelMatrix*vec4(position,1.);vKL=kl.xyz;vKW=normalize((uInv*modelMatrix*vec4(normal,0.)).xyz);`);
+  s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+gl_Position.z+=projectionMatrix[2][2]*aZ*6e-5;`);
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
 precision highp sampler3D;varying vec4 vKC;varying vec4 vKM;varying vec3 vKP;varying vec3 vKL;varying vec3 vKN;varying vec3 vKW;
 uniform sampler3D uVol;uniform vec3 uVolO;uniform vec3 uVolS;uniform float uCell;uniform float uVolOn;uniform float uNight;uniform float uTime;uniform float uGlow;uniform float uAo;
@@ -99,21 +101,24 @@ export const FREE=makeEnv();
 
 /* ---------- bake ---------- */
 const col=new THREE.Color(),m4=new THREE.Matrix4(),nm=new THREE.Matrix3(),v3=new THREE.Vector3();
+/* Blocks often share a surface. Each gets its own hair's breadth of depth (under 0.01, smaller blocks nearer), so two
+   colours in one plane always settle the same way instead of flickering when the platform moves. */
+let nth=0;const layer=g=>{g.boundingBox||g.computeBoundingBox();g.boundingBox.getSize(v3);return Math.round(Math.max(0,Math.min(31,9-1.35*Math.log2(Math.max(1e-6,v3.x*v3.y*v3.z)))))*4+(nth++&3)};
 function attrs(mesh,rel,out){const s=mesh.userData.m,g=mesh.geometry,p=g.attributes.position.array,n=g.attributes.normal.array,ix=g.index.array,base=out.n;
- nm.getNormalMatrix(rel);col.set(s.c);const e=rel.elements,c4=[col.r,col.g,col.b,s.a].map(v=>Math.round(Math.min(1,v)*255)),mm=[s.k,Math.round(s.r*255),Math.round(s.m*255),Math.round(Math.min(2,s.e)/2*255)];
+ const lay=layer(g);nm.getNormalMatrix(rel);col.set(s.c);const e=rel.elements,c4=[col.r,col.g,col.b,s.a].map(v=>Math.round(Math.min(1,v)*255)),mm=[s.k,Math.round(s.r*255),Math.round(s.m*255),Math.round(Math.min(2,s.e)/2*255)];
  for(let i=0;i<p.length;i+=3){const x=p[i],y=p[i+1],z=p[i+2];out.pos.push(e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]);
-  v3.set(n[i],n[i+1],n[i+2]).applyMatrix3(nm).normalize();out.nor.push(Math.round(v3.x*127),Math.round(v3.y*127),Math.round(v3.z*127),0);out.c.push(...c4);out.m.push(...mm)}
+  v3.set(n[i],n[i+1],n[i+2]).applyMatrix3(nm).normalize();out.nor.push(Math.round(v3.x*127),Math.round(v3.y*127),Math.round(v3.z*127),0);out.c.push(...c4);out.m.push(...mm);out.z.push(lay)}
  for(let i=0;i<ix.length;i++)out.idx.push(ix[i]+base);out.n+=p.length/3}
 /* merge every kit mesh below root; returns the merged meshes */
 export function merge(root,env){
  root.updateMatrixWorld(true);const buckets=new Map(),kill=[];
  root.traverse(o=>{if(!o.isMesh||!o.userData.m)return;let u=o;while(u!==root&&!u.userData.unit)u=u.parent;
-  const glass=o.userData.m.a<1,k=[u.uuid,glass,o.userData.cs,o.userData.tag||''].join('|');let b=buckets.get(k);if(!b){b={u,glass,cs:o.userData.cs,tag:o.userData.tag,inv:u.matrixWorld.clone().invert(),pos:[],nor:[],c:[],m:[],idx:[],n:0};buckets.set(k,b)}
+  const glass=o.userData.m.a<1,k=[u.uuid,glass,o.userData.cs,o.userData.tag||''].join('|');let b=buckets.get(k);if(!b){b={u,glass,cs:o.userData.cs,tag:o.userData.tag,inv:u.matrixWorld.clone().invert(),pos:[],nor:[],c:[],m:[],z:[],idx:[],n:0};buckets.set(k,b)}
   attrs(o,m4.multiplyMatrices(b.inv,o.matrixWorld),b);kill.push(o)});
  kill.forEach(o=>o.parent.remove(o));const res=[];
  env.mat=env.mat||{};const mat=(name,o)=>env.mat[name]||(env.mat[name]=kitMaterial(env,o));
  for(const b of buckets.values()){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(b.pos),3));g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(b.nor),4,true));
-  g.setAttribute('aC',new THREE.BufferAttribute(new Uint8Array(b.c),4,true));g.setAttribute('aM',new THREE.BufferAttribute(new Uint8Array(b.m),4,true));g.setIndex(new THREE.BufferAttribute(b.n>65535?new Uint32Array(b.idx):new Uint16Array(b.idx),1));g.computeBoundingSphere();
+  g.setAttribute('aC',new THREE.BufferAttribute(new Uint8Array(b.c),4,true));g.setAttribute('aM',new THREE.BufferAttribute(new Uint8Array(b.m),4,true));g.setAttribute('aZ',new THREE.BufferAttribute(new Uint8Array(b.z),1));g.setIndex(new THREE.BufferAttribute(b.n>65535?new Uint32Array(b.idx):new Uint16Array(b.idx),1));g.computeBoundingSphere();
   let gl=null;for(let q=b.u;q;q=q.parent)if(q.userData.ownMat){gl=q;break}
   const mt=b.glass?mat('glass',{glass:true}):gl?(gl.userData.mat=gl.userData.mat||kitMaterial(env)):b.tag?mat('item'):mat('solid');
   const me=new THREE.Mesh(g,mt);me.castShadow=b.cs;me.receiveShadow=!b.glass;if(b.tag)me.userData.item=b.tag;if(b.glass)me.renderOrder=2;b.u.add(me);res.push(me)}

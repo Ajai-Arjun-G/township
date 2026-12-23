@@ -173,7 +173,8 @@ function grow(p,k){if(p==='wine')setRipe(k);if(p==='cheese')wheels.forEach((w,i)
 /* ---- item views: fly to one item, look at it head-on, hide the other items ---- */
 const frontTo=new THREE.Vector3(.12,.32,1).normalize().multiplyScalar(120),_d=new THREE.Vector3(),_r=new THREE.Vector3();let dirK=0;
 const wp=(pi,x,y,z)=>new THREE.Vector3(x-PLATS[pi].W/2,y,z-PLATS[pi].D/2).add(STEP.clone().multiplyScalar(pi));
-const ITEMS={book:{pi:0,zoom:4.6,name:'Recipe book',sub:'One page per day',focus:()=>wp(0,11.2,1.1,3.9)},
+const ITEMS={rail:{pi:0,zoom:3.3,name:"Today's tickets",sub:'Everything on the rail',focus:()=>wp(0,4.55,2.2,.4)},
+ book:{pi:0,zoom:4.6,name:'Recipe book',sub:'One page per day',focus:()=>wp(0,11.2,1.1,3.9)},
  new:{pi:0,zoom:5.6,name:'Ticket printer',sub:'New recipes come out here',focus:()=>wp(0,2.3,1.7,.7)},
  jar:{pi:0,zoom:4.6,name:'Coin jar',sub:'Your spendable coins',focus:()=>wp(0,9.2,2.3,.6)},
  wine:{pi:2,zoom:2.9,name:'Vineyard',sub:'Wine: ripens over months',focus:()=>wp(2,3.9,1.0,3.0)},
@@ -182,8 +183,10 @@ const ITEMS={book:{pi:0,zoom:4.6,name:'Recipe book',sub:'One page per day',focus
  kimchi:{pi:2,zoom:3.5,name:'Kimchi jars',sub:'Fermenting in onggi jars',focus:()=>wp(2,3.3,.9,7.8)}};
 SLOTS.forEach((t,i)=>{ITEMS['task'+i]={pi:0,zoom:6,get name(){return t.task?t.task.t:'Empty clip'},sub:'Recipe ticket',focus:()=>wp(0,t.x,2.3,.4)}});
 for(const s of ST.shopDefs)if(!s.click)ITEMS[s.id]={pi:1,zoom:3.1,name:SHOPS[s.id].name,sub:'Shop window',focus:()=>wp(1,(s.x0+s.x1)/2,1.9,3.6)};
-function focusItem(id){chef.pin=null;if(/^task/.test(id)){const t=SLOTS[+id.slice(4)];chef.pin=t.x+(t.x>6.2?-1.15:1.15)}}
-async function enterItem(id){const hop=mode==='shop'&&ITEMS[curShop]&&ITEMS[id].pi===ITEMS[curShop].pi&&id!==curShop;if(mode!=='town'&&!hop)return;mode='busy';const I=ITEMS[id];try{const d0=dirK;hideTip();const f=I.focus(),from=camT.clone(),z0=zoomCur;smooth=false;focusItem(id);frontTo.set(.12,I.pi===2?.5:.32,1).normalize().multiplyScalar(120);
+function focusItem(id){chef.pin=id==='rail'?4.1:null;if(/^task/.test(id)){const t=SLOTS[+id.slice(4)];chef.pin=t.x+(t.x>6.2?-1.15:1.15)}}
+async function enterItem(id){
+ if(/^task/.test(id)){const t=SLOTS[+id.slice(4)].task;return t&&ui.openTicket(t.id)} // every ticket opens in the list of the day
+ const hop=mode==='shop'&&ITEMS[curShop]&&ITEMS[id].pi===ITEMS[curShop].pi&&id!==curShop;if(mode!=='town'&&!hop)return;mode='busy';const I=ITEMS[id];try{const d0=dirK;hideTip();const f=I.focus(),from=camT.clone(),z0=zoomCur;smooth=false;focusItem(id);frontTo.set(.12,I.pi===2?.5:.32,1).normalize().multiplyScalar(120);
   $('#tTitle').textContent=I.name;$('#tSub').textContent=I.sub;document.body.classList.add('initem');$('#backTop').textContent='‹ Back';
   await new Promise(r=>tween(.8,k=>{const e=eio(k);camT.lerpVectors(from,f,e);zoomCur=z0+(I.zoom-z0)*e;dirK=d0+(1-d0)*e},r));
   curShop=id;document.body.classList.add('inshop');ui.render(id);$('#panel').classList.add('on');mode='shop'}catch(e){console.error(e);chef.pin=null;dirK=0;document.body.classList.remove('initem');mode='town';smooth=true;setNav(nav,true)}}
@@ -254,7 +257,7 @@ function update(dt){T+=dt;U.uTime.value=T;if(arr)tickArrive(dt);
  for(let i=tweens.length-1;i>=0;i--){const w=tweens[i];w.t+=dt;const k=Math.min(1,w.t/w.dur);w.fn(k);if(k>=1){tweens.splice(i,1);w.done&&w.done()}}
  if(smooth){const a=1-Math.exp(-dt*5.5);camT.lerp(camGoal,a);zoomCur+=(zoomGoal-zoomCur)*a}
  const inInt=mode!=='town'&&curShop&&!ITEMS[curShop];
- if(!inInt){PLATS.forEach((p,i)=>{p.root.position.y=(i===nav?0:-.35)+Math.sin(T*.6+i)*.05+(arr?arrY(i):0)});ST.tickTraffic(dt);ST.tickPeds(dt,T);PL.life.forEach(f=>f(T,dt))}
+ if(!inInt){PLATS.forEach((p,i)=>{p.root.position.y=(i===nav?0:-.35)+(p.bob=Math.sin(T*.6+i)*.05)+(arr?arrY(i):0)});ST.tickTraffic(dt);ST.tickPeds(dt,T);PL.life.forEach(f=>f(T,dt))}
  else{const it=isBuilt(curShop);if(it){it.life.forEach(f=>f(T));if(it.hop>0){it.hop-=dt*1.4;it.staff.position.y=.06+Math.abs(Math.sin(it.hop*9))*.25*Math.max(0,it.hop)}}}
  for(const s of ST.spinners)s.o.rotation.y=T*s.sp;
  for(const s of [...ST.shopDefs.filter(s=>s.click),bankDef]){const on=hover===s.id,g=s.group;s.gl=(s.gl||0)+((on?1:0)-(s.gl||0))*Math.min(1,dt*12);g.position.y=s.gl*.14;if(g.userData.mat)g.userData.mat.userData.glow.value=s.gl*.07}
@@ -264,7 +267,7 @@ function update(dt){T+=dt;U.uTime.value=T;if(arr)tickArrive(dt);
  if(arr)off.addScaledVector(STEP,.36*Math.min(1,aspect/1.3)*(1-arrIn()));const tgt=camT.clone().add(off);const ks=dirK>0?dirK:(mode==='shop'?1:0);cam.zoom=zoomCur*(SHEET?ZF*(1+.6*ks):Math.min(1,ZF*(1+.3*ks)))*(arr?.5+.5*arrIn():1);cam.updateProjectionMatrix();_d.lerpVectors(CAM_DIR,frontTo,dirK);cam.position.copy(tgt).add(_d);cam.lookAt(tgt);
  if(ks>0){cam.updateMatrix();if(!SHEET){if(dirK>0){_r.setFromMatrixColumn(cam.matrix,0);tgt.addScaledVector(_r,viewH*aspect/cam.zoom*.17*dirK)}}else{_r.setFromMatrixColumn(cam.matrix,1);tgt.addScaledVector(_r,-viewH/cam.zoom*.2*ks)}cam.position.copy(tgt).add(_d);cam.lookAt(tgt)}
  cam.updateMatrixWorld();
- {const q=.25;sun.target.position.set(Math.round(tgt.x/q)*q,Math.round(tgt.y/q)*q,Math.round(tgt.z/q)*q);sun.position.copy(sun.target.position).add(SUN_OFF);fill.position.copy(sun.target.position).add(wv.set(60,25,-20));fill.target=sun.target}
+ {const q=.25;sun.target.position.set(Math.round(tgt.x/q)*q,Math.round(tgt.y/q)*q,Math.round(tgt.z/q)*q);/* shadows ride along with the floating platform, or their edges crawl */if(!inInt)sun.target.position.y+=PLATS[nav].bob;sun.position.copy(sun.target.position).add(SUN_OFF);fill.position.copy(sun.target.position).add(wv.set(60,25,-20));fill.target=sun.target}
  const R=inInt?13:nav===1?19:nav===0?14:13;if(R!==shadowR){shadowR=R;const c=sun.shadow.camera;c.left=c.bottom=-R;c.right=c.top=R;c.updateProjectionMatrix()}
  // sky layer: placed in screen space so it stays calm while the camera zooms
  R3.setFromMatrixColumn(cam.matrixWorld,0);U3.setFromMatrixColumn(cam.matrixWorld,1);F3.setFromMatrixColumn(cam.matrixWorld,2);const hw=viewH*aspect/2/cam.zoom,hh=viewH/2/cam.zoom,par=R3.dot(camT)*.004,sc=hh/11;
@@ -277,8 +280,8 @@ let pinS=1;const pinSize=()=>{pinS=SHEET?1.5:1};addEventListener('resize',pinSiz
 let slow=0,seen=0;function frame(){const dt=clockT.getDelta();update(Math.min(dt,.05));renderer.render(scene,cam);if(++seen>40&&!document.hidden){slow=dt>.03&&dt<.3?slow+1:Math.max(0,slow-.5);if(slow>40&&PR>1){PR=Math.max(1,PR-.35);slow=0;seen=0;resize()}}requestAnimationFrame(frame)}
 /* ---------- the panels get the town handed over ---------- */
 const at=k=>typeof k==='string'?$(k):k;
-const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookSel,keyboard:!COARSE,bankPaint:updateBank,coinText:setCoinText,
- leave:leaveShop,here:()=>curShop,busy:()=>mode==='busy'||!!arr,opening:()=>mode==='busy'&&!!curShop,atTicket:()=>/^task/.test(curShop||'')||mode==='busy',
+const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookSel,keyboard:!COARSE,setTod:i=>setTod(i),tod:()=>tod,times:TOD.map((t,i)=>[i,t.label]),bankPaint:updateBank,coinText:setCoinText,
+ leave:leaveShop,here:()=>curShop,busy:()=>mode==='busy'||!!arr,opening:()=>mode==='busy'&&!!curShop,atTicket:()=>curShop==='rail'||mode==='busy',
  go:id=>{if(ITEMS[id]){if(id===curShop)return ui.render(id);if(mode==='town')setNav(ITEMS[id].pi);enterItem(id)}else enterShop(id)},
  fly:(a,b,c)=>flyBlock(at(a),at(b),c),
  cheer:s=>{chef.cheer=2.4;if(s)burst(PL.kitchen,s.x,2.9,.7,46,['#f2b632','#ffe08a','#e98a78','#fff6ee','#5fbf6c'],{up:4,s:.11})},
@@ -286,6 +289,7 @@ const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookS
  sparkle:p=>burst(PL.garden,...GSPOT[p][0],30,GSPOT[p][1],{up:3.4,s:.1}),
  bought:(id,m)=>{if(ITEMS[id]){const s=ST.shopDefs.find(d=>d.id===id);burst(ST.street,(s.x0+s.x1)/2,1.4,4.2,30,['#f2b632','#ffe08a','#e98a78','#fff6ee','#7cc0d6'],{up:3,s:.1})}else serve(id,m)},
  subs:o=>PLATS.forEach(p=>{if(o[p.id]!==p.sub){p.sub=o[p.id];if(PLATS[nav]===p&&!document.body.classList.contains('initem'))$('#tSub').textContent=p.sub}})});
+$('#rail').onclick=()=>{if(mode==='town')enterItem('rail')};
 $('#add').onclick=()=>{if(mode==='town')nav===2?ui.openGoal():ui.openTask()};
 setNav(0,true);jars(0,0);updateBank();setTod(tod,true);ui.start();
 for(let i=0;i<300;i++){ST.tickTraffic(.05);ST.tickPeds(.05,i*.05)}
@@ -296,6 +300,6 @@ else if((SHOPS[h]&&h!=='bank')||h==='bankin'){const id=h==='bankin'?'bank':h;set
 if(mode==='town'){for(const i of [nav,(nav+1)%4]){PLATS.forEach((p,j)=>p.root.visible=j===i);camT.copy(PLATS[i].pos);update(0);renderer.render(scene,cam);await step(i===nav?95:98)}
  PLATS.forEach(p=>p.root.visible=true);camT.copy(PLATS[nav].pos)}
 update(0);await step(100);
-window.__town={audit:ST.audit,tod:()=>({...now}),setNav,enterShop,enterItem,leaveShop,setTod,info:()=>renderer.info.render,state:()=>({mode,nav,curShop}),arriving:()=>arr&&arr.t,ui,step:s=>{for(let i=0;i<s*20;i++)update(.05)},render:()=>renderer.render(scene,cam),update};
+window.__town={audit:ST.audit,scene,THREE,tod:()=>({...now}),setNav,enterShop,enterItem,leaveShop,setTod,info:()=>renderer.info.render,state:()=>({mode,nav,curShop}),arriving:()=>arr&&arr.t,ui,step:s=>{for(let i=0;i<s*20;i++)update(.05)},render:()=>renderer.render(scene,cam),update,getInt};
 arrive();if(arr)update(0);renderer.render(scene,cam);$('#load').classList.add('off');setTimeout(()=>$('#load').remove(),500);
 if(!Q.has('manual'))frame();
