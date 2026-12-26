@@ -97,6 +97,10 @@ export function balance(X,m){const M=X.months[m];if(!M)return {wallet:0,save:0,s
  const last=X.set.thru<m+'-01'?null:X.set.thru<nextMonth(m)+'-01'?X.set.thru:addDays(nextMonth(m)+'-01',-1);const closed=last&&last>=from?diffDays(from,last)+1:0;fr+=Math.max(0,closed-counted)*share;
  for(const l of Object.values(X.led))if(monthOf(l.day)===m){if(l.kind==='buy'||l.kind==='off')w-=l.amt;else if(l.kind==='goal')w+=l.amt;else if(l.kind==='save'){w-=l.amt;s+=l.amt}else if(l.kind==='gift')gifts+=l.amt}
  return {wallet:Math.round(w),save:Math.round(s),pool:M.pool,total,saved,friends:fr,gifts,owed:(M.owed||0)+fr-gifts,carried:M.owed||0,left:Math.max(0,total-saved-fr),worked,perfect,dishes}}
+/* the friends pot, split evenly between the friends in ids. What was bought for one of them this month comes out of their own part;
+   what was bought for anyone else comes out of everyone's. Left-over money is split afresh each month. */
+export function potShares(owed,gifts,ids){const given=Object.fromEntries(ids.map(i=>[i,0]));for(const g of gifts)if(g.fid in given)given[g.fid]+=g.amt;const each=(owed+Object.values(given).reduce((s,v)=>s+v,0))/(ids.length||1);
+ return Object.fromEntries(ids.map(i=>[i,{given:given[i],left:each-given[i]}]))}
 export const saveRate=run=>Math.min(6,2+.5*(run||0));
 export function openMonth(X,m){const p=prevMonth(m),b=balance(X,p),P=X.months[p],rate=b.save>0?saveRate(P.run):0,interest=Math.round(b.save*rate/100),debt=b.wallet<0?Math.ceil(-b.wallet*.03):0;
  return {month:m,from:m+'-01',pool:X.set.pool,wallet:b.wallet+ALLOW-debt,save:b.save+interest,run:b.save>0?(P.run||0)+1:0,owed:Math.round(b.owed*100)/100,allow:ALLOW,interest,rate,debt,last:{saved:Math.round(b.saved),friends:Math.round(b.friends),dishes:b.dishes,worked:b.worked,perfect:b.perfect}}}

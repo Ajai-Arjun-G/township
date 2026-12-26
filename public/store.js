@@ -47,7 +47,7 @@ function enter(id,force){if(me===id&&!force)return;if(me&&me!==id)leave();me=id;
 /* the database says which table changed; being told twice, or late, only means one more read */
 async function listen(){const id=me;if(live)sb.removeChannel(live);live=null;try{await sb.realtime.setAuth()}catch(e){}if(id!==me)return;
  const of=Object.fromEntries(ALL.map(l=>[LISTS[l].table,l]));of.opening_hours='set';
- live=sb.channel('town:'+id,{config:{private:true}}).on('broadcast',{event:'changed'},m=>{const l=of[m.payload?.table];if(l)reload([l])}).subscribe()}
+ live=sb.channel('town:'+id,{config:{private:true}}).on('broadcast',{event:'changed'},m=>{const l=of[m.payload?.table];if(m.payload?.table==='friendships')store.friendsChanged?.();else if(l)reload([l])}).subscribe()}
 export async function connect(onChange,onFail){changed=onChange;failed=onFail;
  if(!SUPABASE_URL||!SUPABASE_KEY){store.state='nosetup';return later()}
  const back=new URLSearchParams(location.hash.slice(1));if(back.get('error_code'))store.note=back.get('error_code')==='otp_expired'?'That link has expired or was already used.':'That link did not work.';if(back.has('error'))history.replaceState(null,'',location.pathname+location.search);
@@ -77,6 +77,11 @@ export function del(l,id){const m={...X[l]};delete m[id];X[l]=m;later();return w
 
 /* a request, an idea or a problem, for the person who runs Township. about: the shop it was sent from */
 export const sendFeedback=(kind,message,about=null)=>ok(sb.from('feedback').insert({kind,message,about}));
+
+/* friends live behind functions in the database; the board counts what is saved, so it waits for what is on its way */
+const fn=async(name,args)=>{const {data,error}=await sb.rpc(name,args);if(error)throw Object.assign(new Error(error.message),{code:error.code});return data};
+export const friends={board:async today=>{await Promise.allSettled(Object.values(chain));return fn('friends_board',{p_today:today})},save:(n,p)=>fn('save_profile',{p_name:n,p_picture:p}),find:c=>fn('find_friend',{p_code:c}),ask:c=>fn('ask_friend',{p_code:c}),
+ answer:(id,yes)=>fn('answer_friend',{p_id:id,p_yes:yes}),end:id=>fn('end_friend',{p_id:id}),treat:(id,on)=>fn('treat_friend',{p_id:id,p_on:on})};
 
 /* Close finished days and months: work it out from a fresh read, then save it in one go.
    The database refuses the parcel if another device closed the same days first. */

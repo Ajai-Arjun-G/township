@@ -16,7 +16,7 @@ export const LISTS={
  treats:{table:'treats',key:'id',cols:{shop:F('shop'),t:F('title'),c:F('price'),pic:F('picture'),made:F('created_at',ms,unms)}},
  days:{table:'days',key:'day',recent:true,select:'*,day_tickets(position,outcome,task_id,title,size,coins,dish)',cols:{day:F('day'),off:F('day_off'),worked:F('worked'),perfect:F('perfect'),early:F('early'),weekend:F('weekend'),streak:F('streak'),take:F('dish_coins'),extra:F('extra'),wage:F('wage'),pct:F('tip_pct'),bonus:F('tips'),pay:F('coins'),saved:F('saved'),friends:F('to_friends'),planned:F('planned')},
   read:(o,r)=>{const l=[...(r.day_tickets||[])].sort((a,b)=>a.position-b.position),of=k=>l.filter(q=>q.outcome===k);o.served=of('served').map(q=>({id:q.task_id,t:q.title,size:q.size,coins:q.coins,dish:q.dish}));o.missed=of('missed').map(q=>q.title);o.gone=of('expired').map(q=>q.title)}},
- led:{table:'ledger',key:'id',recent:true,cols:{kind:F('kind'),day:F('day'),amt:F('amount'),t:F('title'),item:F('item'),shop:F('shop'),who:F('friend'),goal:F('goal_id'),at:F('happened_at',ms,unms)}}};
+ led:{table:'ledger',key:'id',recent:true,cols:{kind:F('kind'),day:F('day'),amt:F('amount'),t:F('title'),item:F('item'),shop:F('shop'),who:F('friend'),fid:F('friendship_id'),goal:F('goal_id'),at:F('happened_at',ms,unms)}}};
 
 /* one database row -> one item, empty columns left out */
 export function fromRow(l,r){const L=LISTS[l],o={};for(const k in L.cols){const c=L.cols[k],v=r[c.col];if(v!=null)o[k]=c.from(v)}L.read?.(o,r);o.id=L.id?L.id(r):r[L.key];return o}

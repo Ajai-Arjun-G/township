@@ -6,9 +6,10 @@ const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>
 const fmt=n=>Math.round(n).toLocaleString('en-US'),pl=(n,w,m)=>`${n} ${n===1?w:m||w+'s'}`;
 const REPEAT={daily:'Every day',weekdays:'Weekdays',weekly:'Every week'};
 import {PICTURES,picture,suggest} from './pictures.js';
+import {makeFriends} from './friends.js';
 export const SHOPS=R.SHOPS;
 export function makeUI(T){const {ic,SLOTS,drawTicket,drawBook,signUp,money}=T;
-let draft=null,look=null,gift=false,lastBuy=null,sheetOn=false,sig={};
+let draft=null,look=null,gift=false,fresh=false,lastBuy=null,sheetOn=false,sig={};
 const W=()=>X.set?R.workday(X.set):R.iso(R.clock.now()),M=()=>R.monthOf(W()),live=()=>store.ready&&!!X.set;
 const isOff=d=>!!X.led['off_'+d],bal=()=>R.balance(X,M()),closeH=()=>R.hoursFor(X.set,W()).close,closeAt=()=>R.hourName(closeH());
 const find=id=>X.tasks[id]||(live()?R.dayTickets(X,W()).find(t=>t.id===id):null);
@@ -37,7 +38,8 @@ function refresh(){const st=$('#status'),w=W();document.body.classList.toggle('l
  T.subs({kitchen:shut()?'Closed for today. A new day starts at midnight.':!list.length?isOff(w)?'A day off. Your streak is safe.':'No tickets yet. What is cooking today?':dishes.length?`${n} of ${pl(dishes.length,'dish','dishes')} served.${t.pay?` ${t.pay} coins land at ${closeAt()}.`:''}`:`${pl(list.length,list.some(R.isDish)?'ticket':'habit')} on the rail.`,
   street:open?'The shops are open. Tap one to look inside.':`Back shortly: the shops open once today's dishes are served, or at ${closeAt()}.`,
   garden:Object.keys(X.goals).length?'Slow dishes. Tap a plot to log progress.':'Pick a plot and start something slow.',bank:`${fmt(b.saved)} saved, ${fmt(b.friends)} to friends, ${fmt(b.left)} still open.`});
- if(!draft)rerender();if(!sheetOn)news()}
+ if(!draft)rerender();if(!sheetOn)news();if(!F.loaded())F.load();else if(!sheetOn&&free())F.invited()}
+const free=()=>!fresh&&!T.busy()&&!draft;
 function paint(k,v,fn){const s=JSON.stringify(v);if(sig[k]===s)return;sig[k]=s;fn()}
 const toDay=d=>R.dayName(d);
 const view=t=>({id:t.id,t:t.t,steps:(t.steps||[]).map(s=>!!s.d),served:!!t.servedOn,coins:R.taskCoins(t,W())});
@@ -164,7 +166,7 @@ function settings(){if(!need())return;const h=R.hoursFor(X.set,R.addDays(today()
   $('#sheet [data-seg=tod]').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#sheet [data-seg=tod]').querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b));T.setTod(+b.dataset.v)};
   $('#gTell').onclick=()=>feedback('idea');
   $('#gOut').onclick=e=>{const b=e.currentTarget;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap to sign out';return}b.disabled=true;b.textContent='Signing out';auth.signOut()}})}
-function closeSettings(){if(!/^(settings|feedback|close)$/.test(sheetOn))return;const back=sheetOn!=='close';closeSheet();if(back)$('#gear').focus({preventScroll:true});refresh()}
+function closeSettings(){if(!/^(settings|feedback|friends|close)$/.test(sheetOn))return;const from=sheetOn;closeSheet();if(from!=='close')$(from==='friends'?'#pals':'#gear').focus({preventScroll:true});refresh()}
 /* requests, ideas and problems go to the feedback table */
 const TELL={item:['Shop item','Which treat should every town have, and in which shop?'],idea:['Idea','What would make Township better?'],problem:['Problem','What went wrong, and what were you doing?']};
 function feedback(kind,shop=null){if(!need())return;
@@ -178,6 +180,8 @@ function feedback(kind,shop=null){if(!need())return;
    try{await sendFeedback(kind,t,shop);if(b.isConnected)closeSettings();T.toast('Sent. Thank you!')}
    catch(e){if(!b.isConnected)return T.toast('That did not send. Try again.');b.disabled=false;b.textContent='Send';$('#tellErr').textContent=/Too many/.test(e.message)?'That is a lot for one day. Try again tomorrow.':'That did not send. Check your connection and try again.'}}})}
 $('#gear').onclick=settings;
+/* friends: the card, the invite links and the split of the friends pot are in friends.js */
+const F=makeFriends({ic,esc,fmt,pl,seg,bad,need,free,bal,toast:t=>T.toast(t),keyboard:T.keyboard,on:()=>sheetOn,card:sheet,close:closeSettings,changed:()=>{if(live())refresh()},gifts:()=>Object.values(X.led).filter(l=>l.kind==='gift'&&R.monthOf(l.day)===M())});
 $('#sheet').addEventListener('pointerdown',e=>{if(e.target===e.currentTarget)closeSettings()});addEventListener('keydown',e=>{if(e.key==='Escape')closeSettings()});
 
 /* ---------- goals ---------- */
@@ -223,8 +227,8 @@ function treatForm(id){const d=draft;shell(ic(d.pic),SHOPS[id].col+'33','Your ow
  const show=k=>{d.pic=k;$('#panel .logo').innerHTML=ic(k);document.querySelectorAll('.pics button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===k))};
  /* the picture follows the name until one is picked by hand */
  formEvents((_,k)=>{d.mine=true;show(k)},e=>{if(e.id==='fName'&&!d.mine){const k=suggest(d.t)||'gift';if(k!==d.pic)show(k)}},()=>{const t=d.t.trim(),c=Math.round(+d.c);if(!t)return bad('#fName');if(!(c>=5&&c<=50000))return bad('#fCoins');if(d.id&&!R.treatOpen(d,1)){draft=null;T.toast(SETTLED);return refresh()}draft=null;quiet(put('treats',d.id||uid(),{shop:id,t,c,pic:d.pic,made:d.made||Date.now()}));refresh()})}
-function giftForm(){const d=draft;shell(ic('gift'),'#f9d3dc','Treat a friend',`${fmt(bal().owed)} in the friends pot`,`<label class="f">What did you buy?<input type="text" id="fName" data-f="t" maxlength="60" value="${esc(d.t)}" placeholder="Dinner" autocomplete="off"></label><label class="f">Who for?<input type="text" id="fWho" data-f="who" maxlength="40" value="${esc(d.who)}" autocomplete="off"></label><label class="f">Real cost<input type="number" id="fAmt" data-f="amt" inputmode="decimal" min="1" value="${esc(d.amt)}"></label><div class="sub note">This is real money from the pool. It costs no coins.</div>`,foot('Log it'));
- formEvents(()=>{},()=>{},()=>{const t=d.t.trim(),a=Math.round(+d.amt*100)/100;if(!t)return bad('#fName');if(!(a>0&&a<1e8))return bad('#fAmt');draft=null;quiet(put('led',uid(),{kind:'gift',day:W(),amt:a,t,who:d.who.trim(),at:Date.now()}));if(d.shop)T.bought(d.shop,'gift');T.toast(d.who.trim()?`Logged for ${d.who.trim()}`:'Logged');refresh()})}
+function giftForm(){const d=draft;shell(ic('gift'),'#f9d3dc','Treat a friend',`${fmt(bal().owed)} in the friends pot`,`<label class="f">What did you buy?<input type="text" id="fName" data-f="t" maxlength="60" value="${esc(d.t)}" placeholder="Dinner" autocomplete="off"></label>${F.whoField(d)}<label class="f">Real cost<input type="number" id="fAmt" data-f="amt" inputmode="decimal" min="1" value="${esc(d.amt)}"></label><div class="sub note">This is real money from the pool. It costs no coins.</div>`,foot('Log it'));
+ F.whoPicked(d);formEvents((_,v)=>{d.fid=v;F.whoPicked(d)},()=>{},()=>{const t=d.t.trim(),a=Math.round(+d.amt*100)/100,f=F.byId(d.fid),who=f?f.name:d.who.trim();if(!t)return bad('#fName');if(F.any()&&!d.fid)return bad('#fWhoFor');if(!(a>0&&a<1e8))return bad('#fAmt');draft=null;quiet(put('led',uid(),{kind:'gift',day:W(),amt:a,t,who,...(f?{fid:f.id}:{}),at:Date.now()}));if(d.shop)T.bought(d.shop,'gift');T.toast(who?`Logged for ${who}`:'Logged');refresh()})}
 
 /* ---------- coin jar ---------- */
 function renderJar(){if(!live())return waiting();const b=bal(),t=R.tally(X,W()),mo=X.months[M()],log=Object.values(X.led).filter(l=>['buy','goal','off','save'].includes(l.kind)&&l.amt).sort((a,q)=>q.at-a.at).slice(0,12),rate=R.saveRate(mo.run);
@@ -241,17 +245,18 @@ function renderBank(){if(!live())return waiting();if(draft)return giftForm();con
  <div class="item"><div class="em">${ic('check')}</div><div><b>${pl(b.dishes+t.served.length,'ticket')} served</b><span>Each day holds ${fmt(b.pool/R.dim(m))}. What you serve is saved.</span></div><div></div></div>
  <div class="item"><div class="em">${ic('flame')}</div><div><b>${pl(b.worked+(t.worked?1:0),'working day')}</b><span>${b.perfect?pl(b.perfect,'day')+' with every dish served':'Serve every dish to save the whole day'}</span></div><div></div></div>
  <div class="item"><div class="em">${ic('sun')}</div><div><b>${t.off?'Today is safe':`Today: ${fmt(t.saved)} saved`}</b><span>${t.off?'A day off keeps its full share':`${fmt(t.friends)} goes to friends if you stop here`}</span></div><div></div></div>
- <div class="card" style="margin-top:12px"><h4><span>Friends pot</span><em>${fmt(b.owed)}</em></h4><div class="sub">${b.owed>0?'Spend this on friends, however they like.':b.owed<0?'You have spent a little more than the pot holds.':'Empty so far.'}${b.carried?` Includes ${fmt(b.carried)} from earlier months.`:''}</div><button class="mini" data-a="gift">Log something you bought</button></div>
+ ${F.potCard(b)}
  ${gifts.map(l=>`<div class="line"><span>${esc(l.t)}${l.who?' for '+esc(l.who):''}</span><span>${fmt(l.amt)} ${R.monthOf(l.day)===m?`<button class="link" data-a="rm" data-id="${esc(l.id)}" data-sure="sure?">remove</button>`:''}</span></div>`).join('')}
  <button class="mini plain" data-a="set">Change the amount</button>`,'','‹ Back to the plaza');
- act({gift:()=>{draft={kind:'gift',t:'',who:'',amt:'',steps:[]};giftForm()},rm:e=>quiet(del('led',e.dataset.id)),set:settings})}
+ $('#items').onchange=e=>{if(e.target.dataset.split)F.split(e.target.dataset.split,e.target.checked)};
+ act({gift:e=>{F.stopChoosing();draft={kind:'gift',t:'',who:'',amt:'',fid:e.dataset.id,steps:[]};giftForm()},split:()=>{F.choose();rerender()},pals:()=>F.show(),rm:e=>quiet(del('led',e.dataset.id)),set:settings})}
 
 /* ---------- cards over the town: first visit, sign in, last night's bill ---------- */
 function sheet(kind,html,wire){if(sheetOn===kind)return;sheetOn=kind;const s=$('#sheet');
  if(kind==='nosetup')html='<h3>Nearly there</h3><p>This town has no database yet. Fill in config.js with the address and public key of your Supabase project.</p>';
  if(kind==='setup'){html=`<h3>Open your kitchen</h3><p>The cash pool is real money you set aside each month. The more you finish, the more of it you keep. The rest goes on treats for friends.</p><p class="sub">Your days start counting from here. Hours can change any day, the amount from next month.</p><label class="f">Real money in the pool each month<input type="number" id="uPool" inputmode="numeric" min="1" max="10000000" value="3000"></label><p class="sub" id="uNote"></p><div class="row two"><label class="f">Opens<select id="uOpen">${Array.from({length:13},(_,h)=>`<option value="${h}" ${h===6?'selected':''}>${R.hourName(h)}</option>`).join('')}</select></label><label class="f">Closes<select id="uClose">${Array.from({length:10},(_,i)=>i+15).map(h=>`<option value="${h}" ${h===23?'selected':''}>${R.hourName(h)}</option>`).join('')}</select></label></div><button class="back go" id="uGo">Open the kitchen</button>`;
   wire=()=>{const g=()=>({pool:Math.round(+$('#uPool').value),hours:[{from:'2000-01-01',open:+$('#uOpen').value,close:+$('#uClose').value}]}),n=()=>{const q=g(),w=R.workday(q),m=R.monthOf(w),k=R.dim(m)-Number(w.slice(8))+1;$('#uNote').textContent=q.pool>0?`${R.monthName(m)} counts ${k===R.dim(m)?'in full':`only the ${pl(k,'day')} left, so ${fmt(q.pool/R.dim(m)*k)} is in play`}.`:''};n();$('#uPool').oninput=n;$('#uClose').onchange=n;
-   $('#uGo').onclick=async()=>{const q=g();if(!(q.pool>0))return bad('#uPool');const w=R.workday(q),m=R.monthOf(w);$('#uGo').disabled=true;try{await put('months',m,{month:m,from:w,pool:q.pool,wallet:R.ALLOW,save:0,run:0,owed:0});await put('set','main',{...q,start:w,thru:R.addDays(w,-1),seen:R.addDays(w,-1)});refresh();T.open().then(T.welcome)}catch(e){$('#uGo').disabled=false}}}}
+   $('#uGo').onclick=async()=>{const q=g();if(!(q.pool>0))return bad('#uPool');const w=R.workday(q),m=R.monthOf(w);$('#uGo').disabled=true;try{await put('months',m,{month:m,from:w,pool:q.pool,wallet:R.ALLOW,save:0,run:0,owed:0});await put('set','main',{...q,start:w,thru:R.addDays(w,-1),seen:R.addDays(w,-1)});fresh=true;refresh();T.open().then(()=>{fresh=false;T.welcome();refresh()})}catch(e){$('#uGo').disabled=false}}}}
  s.innerHTML=`<div class="chip box">${html}</div>`;s.classList.add('on');wire&&wire()}
 function closeSheet(){sheetOn=false;$('#sheet').classList.remove('on')}
 /* cards that stand in front of the town; they stay up until the clouds have covered them */
@@ -261,13 +266,13 @@ const uncard=()=>{if(sheetOn==='setup'||DOORS[sheetOn])closeSheet()},asking=()=>
 const known=()=>{try{return !!localStorage.getItem('township-been')}catch(e){return true}},been=()=>{try{localStorage.setItem('township-been','1')}catch(e){}};
 const DOORS={
  signin:{h:'Sign in to your town',p:'Your tasks, coins and cash pool are waiting.',f:['email','pass'],go:'Open the door',alt:[['signup','New here? Start a town'],['forgot','Forgot your password?']],run:v=>auth.signIn(v.email,v.pass)},
- signup:{h:'Start a town',p:'Township is a to-do list that runs a little town. Your tasks become kitchen tickets, serving them earns coins, and coins pay for treats you give yourself. Your town is private to you.',hint:'Keep this password safe. Not everyone can be sent a new one by email yet.',f:['email','new'],go:'Start my town',alt:[['signin','I already have a town']],run:async v=>{if(!await auth.signUp(v.email,v.pass))door('sent','',v.email)}},
+ signup:{h:'Start a town',p:'Township is a to-do list that runs a little town. Your tasks become kitchen tickets, serving them earns coins, and coins pay for treats you give yourself. Your town is private: a friend you add sees your totals, never your tasks.',hint:'Keep this password safe. Not everyone can be sent a new one by email yet.',f:['email','new'],go:'Start my town',alt:[['signin','I already have a town']],run:async v=>{if(!await auth.signUp(v.email,v.pass))door('sent','',v.email)}},
  forgot:{h:'Forgot your password?',p:'I will email you a link to choose a new one.',f:['email'],go:'Send the link',alt:[['signin','Back to sign in']],run:async v=>{await auth.forgot(v.email);door('sent','',v.email)}},
  newpass:{h:'Choose a new password',p:'Then you go straight to your town.',f:['new'],go:'Save and open',alt:[],run:v=>auth.newPassword(v.pass)},
  sent:{h:'Check your email',f:[],alt:[['signin','Back to sign in']]}};
 let mail='';
 function door(kind,note='',to=''){const D=DOORS[kind];if(sheetOn===kind&&!note)return;sheetOn=false;const pass=D.f.includes('new')?'new-password':'current-password';
- sheet(kind,`<form id="door" novalidate><h3>${D.h}</h3><p>${to?`I sent a link to ${esc(to)}. Open it on this device to go on.`:D.p}</p>
+ sheet(kind,`<form id="door" novalidate><h3>${D.h}</h3><p>${to?`I sent a link to ${esc(to)}. Open it on this device to go on.`:`${kind==='signup'&&F.pending()?'A friend invited you. ':''}${D.p}`}</p>
  ${D.f.includes('email')?`<label class="f">Email<input type="email" id="uMail" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" value="${esc(mail)}"></label>`:''}${D.f.length>1||D.f[0]==='new'?`<label class="f">Password${pass==='new-password'?' (8 characters or more)':''}<input type="password" id="uPass" name="password" autocomplete="${pass}"></label>`:''}
  ${D.hint?`<p class="sub">${D.hint}</p>`:''}<p class="err" id="uErr" role="alert">${esc(note)}</p>${D.go?`<button class="back go" id="uDoor">${D.go}</button>`:''}<div class="row small">${D.alt.map(([k,t])=>`<button type="button" data-door="${k}">${t}</button>`).join('')}</div></form>`,()=>{
   const F=$('#door'),err=t=>{$('#uErr')&&($('#uErr').textContent=t)};F.querySelectorAll('[data-door]').forEach(b=>b.onclick=()=>{mail=$('#uMail')?.value.trim()||mail;door(b.dataset.door)});if(T.keyboard)F.querySelector('input:placeholder-shown,input')?.focus();

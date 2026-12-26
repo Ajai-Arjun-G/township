@@ -313,7 +313,7 @@ async function warm(f){for(const i of [nav,(nav+1)%4]){PLATS.forEach((p,j)=>p.ro
 /* ---------- the panels get the town handed over ---------- */
 const at=k=>typeof k==='string'?$(k):k;
 const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookSel,keyboard:!COARSE,setTod:i=>setTod(i),tod:()=>tod,times:TOD.map((t,i)=>[i,t.label]),bankPaint:updateBank,coinText:setCoinText,
- leave:leaveShop,here:()=>curShop,busy:()=>mode==='busy'||!!arr||stage!=='town'||tour.on(),veiled:()=>stage!=='town',sky:openSky,open:openTown,welcome:()=>{if(arr)greet=true;else if(!Q.has('manual')||Q.has('intro'))tour.start(true)},opening:()=>mode==='busy'&&!!curShop,atTicket:()=>curShop==='rail'||mode==='busy',
+ leave:leaveShop,here:()=>curShop,busy:()=>mode==='busy'||!!arr||greet||stage!=='town'||tour.on(),veiled:()=>stage!=='town',sky:openSky,open:openTown,welcome:()=>{if(arr)greet=true;else if(!Q.has('manual')||Q.has('intro'))tour.start(true)},opening:()=>mode==='busy'&&!!curShop,atTicket:()=>curShop==='rail'||mode==='busy',
  go:id=>{if(ITEMS[id]){if(id===curShop)return ui.render(id);if(mode==='town')setNav(ITEMS[id].pi);enterItem(id)}else enterShop(id)},
  fly:(a,b,c)=>flyBlock(at(a),at(b),c),
  cheer:s=>{chef.cheer=2.4;if(s)burst(PL.kitchen,s.x,2.9,.7,46,['#f2b632','#ffe08a','#e98a78','#fff6ee','#5fbf6c'],{up:4,s:.11})},
@@ -322,7 +322,7 @@ const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookS
  bought:(id,m)=>{if(ITEMS[id]){const s=ST.shopDefs.find(d=>d.id===id);burst(ST.street,(s.x0+s.x1)/2,1.4,4.2,30,['#f2b632','#ffe08a','#e98a78','#fff6ee','#7cc0d6'],{up:3,s:.1})}else serve(id,m)},
  subs:o=>PLATS.forEach(p=>{if(o[p.id]!==p.sub){p.sub=o[p.id];if(PLATS[nav]===p&&!document.body.classList.contains('initem'))$('#tSub').textContent=p.sub}})});
 /* a new town starts with the tour, once the platforms have arrived */
-let greet=false,lean=0,lift=.17,liftCur=.17;const tour=makeTour({ic,closeAt:()=>ui.ready()?ui.closeAt():'23:00',go:tourLook,room:y=>{lift=Math.max(.1,.5-(56+y)/2/innerHeight)},idle:()=>mode==='town'&&stage==='town'&&!arr,ended:add=>{ui.refresh();if(add)ui.openTask()}});
+let greet=false,lean=0,lift=.17,liftCur=.17;const tour=makeTour({ic,closeAt:()=>ui.ready()?ui.closeAt():'23:00',go:tourLook,room:y=>{lift=Math.max(.1,.5-(56+y)/2/innerHeight)},idle:()=>mode==='town'&&stage==='town'&&!arr,ended:add=>{ui.refresh();if(add&&!$('#sheet').classList.contains('on'))ui.openTask()}});
 $('#rail').onclick=()=>{if(mode==='town')enterItem('rail')};
 $('#add').onclick=()=>{if(mode==='town')nav===2?ui.openGoal():ui.openTask()};
 setNav(0,true);jars(0,0);updateBank();setTod(tod,true);ui.start();
