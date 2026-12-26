@@ -28,3 +28,11 @@ console.log('ok');
 {const {suggest,PICTURES,picture}=await import('../public/pictures.js'),want={'Lemon tart':'tart','Spring rolls':null,'A ring':'gem','Sweet potato fries':'fries','Reading lamp':null,'Cheesecake slice':'tart','Steam deck':'handheld','Cold coffee':'shake','Ice-cream':'softserve','Tea':'chai','Movie tickets':'film','Pancakes':'pancakes','Spa day':null,'':null};
  for(const n in want)if(suggest(n)!==want[n])throw new Error(`picture for ${n}: ${suggest(n)}`);if(picture('nothing')!=='gift')throw new Error('unknown picture');
  const src=(await import('node:fs')).readFileSync(new URL('../public/models.js',import.meta.url),'utf8');for(const k in PICTURES)if(!new RegExp(`^ ${k}\\(p\\)`,'m').test(src))throw new Error(`no drawing called ${k}`)}
+
+// closing early: the day ends at once, the next one can be planned but starts at midnight, and nothing is paid twice
+{const x=X(),d='2026-12-21',n='2026-12-22',t=(D,h)=>new Date(at(D,h));x.tasks={a:T('a','regular',d,{servedOn:d,at:at(d,12)}),b:T('b','big',d)};
+ assert.equal(R.workday(x.set,t(d,14)),d);assert(!R.shut(x.set,t(d,14)));assert(!R.shopOpen(x,t(d,14)));const w=R.closeDays(x,d);assert.equal(w.filter(q=>q[1]==='days').length,1);
+ assert.equal(R.workday(x.set,t(d,14)),n);assert(R.shut(x.set,t(d,14)));assert(R.shopOpen(x,t(d,14)));assert.equal(R.workday(x.set,t(d,23)),n,'the closing hour adds nothing');
+ assert.equal(R.workday(x.set,t(n,0)),n);assert(!R.shut(x.set,t(n,0)));assert(!R.shopOpen(x,t(n,9)));assert.equal(R.closeDays(x,d).filter(q=>q[1]==='days').length,0);assert.deepEqual(R.dayTickets(x,n).map(q=>q.id),['b']);assert.equal(R.lateDays(x.tasks.b,n),1);
+ x.tasks.c=T('c','small',d,{servedOn:d,at:at(d,15)});assert(R.strays(x));R.closeDays(x,d);assert.equal(x.tasks.c.servedOn,n,'served late elsewhere: counts for the next day');assert(!R.strays(x))}
+console.log('closing early ok')

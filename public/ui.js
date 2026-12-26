@@ -1,7 +1,7 @@
 /* Everything you read, tick, type and buy: tickets, the recipe book, goals, shops, the jar, the bank and the setup card.
    main.js hands over the town (camera moves, icons, effects) as T; numbers come from rules.js, saved data from store.js. */
 import * as R from './rules.js';
-import {X,store,auth,connect,settle,reload,put,patch,del,uid,sendFeedback} from './store.js';
+import {X,store,auth,connect,settle,closeNow,reload,put,patch,del,uid,sendFeedback} from './store.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString('en-US'),pl=(n,w,m)=>`${n} ${n===1?w:m||w+'s'}`;
 const REPEAT={daily:'Every day',weekdays:'Weekdays',weekly:'Every week'};
@@ -12,13 +12,15 @@ let draft=null,look=null,gift=false,lastBuy=null,sheetOn=false,sig={};
 const W=()=>X.set?R.workday(X.set):R.iso(R.clock.now()),M=()=>R.monthOf(W()),live=()=>store.ready&&!!X.set;
 const isOff=d=>!!X.led['off_'+d],bal=()=>R.balance(X,M()),closeH=()=>R.hoursFor(X.set,W()).close,closeAt=()=>R.hourName(closeH());
 const find=id=>X.tasks[id]||(live()?R.dayTickets(X,W()).find(t=>t.id===id):null);
-const dayWord=d=>d===W()?'Today':d===R.addDays(W(),1)?'Tomorrow':R.dayName(d);
+const dayWord=d=>d===today()?'Today':d===R.addDays(today(),1)?'Tomorrow':R.dayName(d);
 const quiet=p=>p.catch(()=>{});
+/* closed for today: the rail shows the next day, which can be planned but not started */
+const today=()=>R.iso(R.clock.now()),shut=()=>live()&&R.shut(X.set),EARLY='The kitchen is closed. You can serve these from midnight.';
 const need=()=>{if(live())return true;T.toast(store.state==='signedout'?'Sign in to open your town':'Still opening your town');return false};
 
 /* ---------- the town shows the saved data ---------- */
 function refresh(){const st=$('#status'),w=W();document.body.classList.toggle('live',live());
- st.textContent=store.state==='signedout'?'sign in to save':store.state==='slow'||store.state==='lost'?'can\'t reach your data':!store.ready?'opening':toDay(w);
+ st.textContent=store.state==='signedout'?'sign in to save':store.state==='slow'||store.state==='lost'?'can\'t reach your data':!store.ready?'opening':toDay(live()?today():w);
  if(store.state==='recovery'){T.sky();return door('newpass')}if(!store.ready){if(store.state==='nosetup')sheet('nosetup');else if(store.state==='signedout'){if(!DOORS[sheetOn]){door(known()||store.note?'signin':'signup',store.note);store.note=''}}else if(DOORS[sheetOn]&&!T.veiled())closeSheet();
   if(asking())T.sky();else if(/^(slow|lost)$/.test(store.state))T.open();return}
  been();if(!X.set){sheet('setup');T.sky();return}if(T.veiled())T.open();else uncard();
@@ -31,8 +33,8 @@ function refresh(){const st=$('#status'),w=W();document.body.classList.toggle('l
  $('#coins').textContent=fmt(b.wallet);$('#coins').classList.toggle('red',b.wallet<0);$('#coinsSub').textContent=t.pay?`+${t.pay} at ${closeAt()}`:'coins';$('#pool').textContent=fmt(b.saved);$('#poolSub').textContent=`saved of ${fmt(b.total)}`;
  paint('jars',[Math.ceil(b.wallet/25),Math.round(b.saved/b.pool*6)],()=>T.jars(b.wallet,b.saved/b.pool));
  const dishes=list.filter(R.isDish),n=dishes.filter(q=>q.servedOn).length,open=R.shopOpen(X);
- const wait=list.filter(q=>!q.servedOn).length;$('#rail').hidden=!list.length;$('#rail').textContent=`Tickets ${list.length-wait}/${list.length}`;
- T.subs({kitchen:!list.length?isOff(w)?'A day off. Your streak is safe.':'No tickets yet. What is cooking today?':dishes.length?`${n} of ${pl(dishes.length,'dish','dishes')} served.${t.pay?` ${t.pay} coins land at ${closeAt()}.`:''}`:`${pl(list.length,'habit')} on the rail.`,
+ const wait=list.filter(q=>!q.servedOn).length;$('#rail').hidden=!list.length;$('#rail').textContent=shut()?`Tomorrow: ${pl(list.length,'ticket')}`:`Tickets ${list.length-wait}/${list.length}`;
+ T.subs({kitchen:shut()?'Closed for today. A new day starts at midnight.':!list.length?isOff(w)?'A day off. Your streak is safe.':'No tickets yet. What is cooking today?':dishes.length?`${n} of ${pl(dishes.length,'dish','dishes')} served.${t.pay?` ${t.pay} coins land at ${closeAt()}.`:''}`:`${pl(list.length,'habit')} on the rail.`,
   street:open?'The shops are open. Tap one to look inside.':`Back shortly: the shops open once today's dishes are served, or at ${closeAt()}.`,
   garden:Object.keys(X.goals).length?'Slow dishes. Tap a plot to log progress.':'Pick a plot and start something slow.',bank:`${fmt(b.saved)} saved, ${fmt(b.friends)} to friends, ${fmt(b.left)} still open.`});
  if(!draft)rerender();if(!sheetOn)news()}
@@ -59,33 +61,43 @@ const waiting=()=>shell(ic('ticket'),'#fde3c8','One moment',store.state==='signe
 
 /* ---------- tickets ---------- */
 function ensure(t,d){return t.virtual?put('tasks',t.id,{...t,...d}):patch('tasks',t.id,d)}
-function serve(t,el){const w=W(),slot=SLOTS.find(s=>s.task&&s.task.id===t.id),was=R.shopOpen(X),d={servedOn:w,at:+R.clock.now(),steps:(t.steps||[]).map(s=>({...s,d:true}))};
+function serve(t,el){if(shut())return T.toast(EARLY);const w=W(),slot=SLOTS.find(s=>s.task&&s.task.id===t.id),was=R.shopOpen(X),d={servedOn:w,at:+R.clock.now(),steps:(t.steps||[]).map(s=>({...s,d:true}))};
  if(t.hid){const h=X.habits[t.hid];if(h){d.sig=R.runNow(h,w,isOff);quiet(patch('habits',h.id,{last:w,streak:d.sig,wasLast:h.last||null,wasStreak:h.streak||0}))}}
  quiet(ensure(t,d));const c=R.taskCoins({...t,...d},w);T.fly(el,'#wCoins');if(R.isDish(t))T.fly(el,'#wCash','g');T.cheer(slot);
  const q=R.dayTickets(X,w).filter(R.isDish),all=q.length&&q.every(k=>k.servedOn);T.toast(all&&R.isDish(t)&&!was?'Every dish is served. The shops are open!':`${R.dishOf(t,w).dish} served. +${c} at ${closeAt()}`)}
 function unserve(t,steps){if(t.hid){const h=X.habits[t.hid];if(h&&h.last===t.servedOn)quiet(patch('habits',h.id,{last:h.wasLast||null,streak:h.wasStreak||0}))}quiet(patch('tasks',t.id,{servedOn:null,at:null,steps:steps||t.steps}))}
 /* one ticket as a card: steps to tick always, everything else once it is opened */
-function ticketCard(t,open,solo){const w=W(),D=R.dishOf(t,t.servedOn||w),late=R.lateDays(t,w),c=R.taskCoins(t,w),n=t.steps.length,k=t.steps.filter(s=>s.d).length,h=t.hid&&X.habits[t.hid],soon=!t.servedOn&&t.plan>w,notes=[];
+function ticketCard(t,open,solo){const w=W(),off=shut(),D=R.dishOf(t,t.servedOn||w),late=R.lateDays(t,w),c=R.taskCoins(t,w),n=t.steps.length,k=t.steps.filter(s=>s.d).length,h=t.hid&&X.habits[t.hid],soon=!t.servedOn&&t.plan>w,notes=[];
  if(late&&!t.servedOn)notes.push(`${pl(late,'day')} late, so it pays ${Math.round(R.lateFactor(t,w)*100)}%`);if(h){notes.push(REPEAT[h.repeat]);const s=R.runNow(h,w,isOff);if(t.servedOn?s>1:s>2)notes.push(`${t.servedOn?s:s-1} in a row`)}if(soon)notes.push('Planned for '+dayWord(t.plan));if(t.servedOn)notes.push(`Its coins land in the jar at ${closeAt()}`);
  const head=`<span>${esc(t.t)}</span><em>${t.servedOn?'served ✓':'+'+c}</em>`;
- return `<div class="card ticket ${t.servedOn?'served':''} ${open?'open':''}" data-id="${esc(t.id)}"><div class="top">${n||solo&&soon?'':`<input type="checkbox" data-k="all" aria-label="Serve ${esc(t.t)}" ${t.servedOn?'checked':''}>`}${solo?`<h4>${head}</h4>`:`<button class="th" data-a="open" aria-expanded="${open}"><h4>${head}</h4></button>`}</div><div class="sub">${D.station} · ${D.dish}${n?` · ${k} of ${n}`:''}</div>${n?cells(n,k):''}
- ${t.steps.map((s,i)=>`<div class="stepbox ${s.d?'done':''}"><label><input type="checkbox" data-k="${i}" ${s.d?'checked':''}><span>${esc(s.t)}</span></label></div>`).join('')}
- ${solo&&soon&&!n?'<button class="mini" data-a="serve">Serve it</button>':''}
- ${open?`${notes.length?`<div class="sub note">${notes.join('. ')}.</div>`:''}<div class="row">${t.servedOn?'<button class="mini plain" data-a="undo">Not done yet</button>':''}<button class="mini plain" data-a="edit">Edit</button>${t.hid||t.servedOn?'':`<button class="mini plain" data-a="move">${soon?'Do it today':'Move to tomorrow'}</button>`}${t.servedOn&&t.hid?'':`<button class="mini plain" data-a="del" data-sure="${t.hid?'Tap again to stop':'Tap again to delete'}">${t.hid?'Stop repeating':'Delete'}</button>`}</div>`:''}</div>`}
+ return `<div class="card ticket ${t.servedOn?'served':''} ${open?'open':''}" data-id="${esc(t.id)}"><div class="top">${n||solo&&soon?'':`<input type="checkbox" data-k="all" aria-label="Serve ${esc(t.t)}" ${t.servedOn?'checked':''} ${off?'disabled':''}>`}${solo?`<h4>${head}</h4>`:`<button class="th" data-a="open" aria-expanded="${open}"><h4>${head}</h4></button>`}</div><div class="sub">${D.station} · ${D.dish}${n?` · ${k} of ${n}`:''}</div>${n?cells(n,k):''}
+ ${t.steps.map((s,i)=>`<div class="stepbox ${s.d?'done':''}"><label><input type="checkbox" data-k="${i}" ${s.d?'checked':''} ${off?'disabled':''}><span>${esc(s.t)}</span></label></div>`).join('')}
+ ${solo&&soon&&!n&&!off?'<button class="mini" data-a="serve">Serve it</button>':''}
+ ${open?`${notes.length?`<div class="sub note">${notes.join('. ')}.</div>`:''}<div class="row">${t.servedOn?'<button class="mini plain" data-a="undo">Not done yet</button>':''}<button class="mini plain" data-a="edit">Edit</button>${t.hid||t.servedOn?'':`<button class="mini plain" data-a="move">${soon?off?'Do it tomorrow':'Do it today':off?'Move a day later':'Move to tomorrow'}</button>`}${t.servedOn&&t.hid?'':`<button class="mini plain" data-a="del" data-sure="${t.hid?'Tap again to stop':'Tap again to delete'}">${t.hid?'Stop repeating':'Delete'}</button>`}</div>`:''}</div>`}
 /* gone: what to do when the ticket leaves this view */
 function ticketEvents(gone,more={}){const w=W(),of=e=>e.closest('[data-id]').dataset.id;
  $('#items').onchange=e=>{const i=e.target.dataset.k;if(i==null)return;const q=find(of(e.target));if(!q)return;if(i==='all')return e.target.checked?serve(q,e.target):unserve(q);const steps=q.steps.map((s,j)=>j===+i?{...s,d:e.target.checked}:s);if(q.servedOn){if(!e.target.checked)unserve(q,steps);return}if(steps.every(s=>s.d))serve(q,e.target);else quiet(ensure(q,{steps}))};
  act({serve:b=>serve(find(of(b)),b),undo:b=>{const q=find(of(b));unserve(q,q.steps.map((s,i)=>i===q.steps.length-1?{...s,d:false}:s))},edit:b=>openTask(find(of(b))),
-  move:b=>{const q=find(of(b));if(q.plan>w)quiet(patch('tasks',q.id,{plan:w,first:w}));else{quiet(patch('tasks',q.id,{plan:R.addDays(w,1)}));T.toast('Moved to tomorrow. It loses 10% for each late day.')}gone()},
+  move:b=>{const q=find(of(b));if(q.plan>w)quiet(patch('tasks',q.id,{plan:w,first:w}));else{quiet(patch('tasks',q.id,{plan:R.addDays(w,1)}));T.toast(`Moved to ${dayWord(R.addDays(w,1)).replace('Tom','tom')}. It loses 10% for each late day.`)}gone()},
   del:b=>{const t=find(of(b));if(t.hid){if(!t.virtual)quiet(del('tasks',t.id));quiet(patch('habits',t.hid,{end:w}))}else quiet(del('tasks',t.id));gone()},...more})}
 /* one ticket on its own: the ones planned for later, opened from the recipe book */
 function renderTask(id){if(!live())return waiting();const t=find(id);if(!t){look=null;return shell(ic('ticket'),'#fde3c8','Ticket gone','It was taken off the rail',empty('Nothing here','This ticket was deleted or its day has closed.'))}
  shell(ic('ticket'),'#fff3c9',esc(t.t),t.plan>W()?'Planned for '+dayWord(t.plan):'Recipe ticket',ticketCard(t,true,true));ticketEvents(()=>{look=null;rerender()})}
 /* the whole rail: every ticket of the day in one list */
 let openId=null,jump=false;
+const closeBtn=l=>l.length&&!shut()?'<button class="mini plain" data-a="shut">Close the day</button>':'';
+/* ending the day before the closing hour: what lands now, what stays open, and no way back */
+function closeCard(){if(!need()||shut())return;const day=W(),t=R.tally(X,day),open=R.dayTickets(X,day).filter(q=>!q.servedOn),keep=open.filter(q=>!q.hid&&!t.gone.includes(q.t)),reps=open.filter(q=>q.hid),run=R.streakBefore(X,day),say=[],names=l=>l.slice(0,3).map(q=>esc(q.t)).join(', ')+(l.length>3?` and ${l.length-3} more`:'');
+ if(keep.length)say.push(`<b>Moves to tomorrow, and pays a little less:</b> ${names(keep)}.`);if(reps.length)say.push(`<b>Skipped, so its run starts over:</b> ${names(reps)}.`);if(t.gone.length)say.push(`<b>Thrown away after two weeks:</b> ${names(t.gone.map(q=>({t:q})))}.`);
+ if(!t.worked&&!t.off)say.push(run?`No dish is served yet, so your ${run}-day streak ends. A day off would keep it.`:'No dish is served yet, so today does not count as a working day.');
+ sheet('close',`<header class="bar"><h3>Close the day?</h3><button class="x" id="gX" aria-label="Keep it open">×</button></header>${t.pay?`<div class="tally">${tallyRows(t)}</div>`:'<p>No coins to pay out yet.</p>'}
+ ${say.map(q=>`<p class="sub left">${q}</p>`).join('')}<p>The shops open and the kitchen stays closed until midnight. You cannot reopen the day.</p><p class="err" id="cErr" role="alert"></p>
+ <div class="row two"><button class="back light" id="cNo">Keep cooking</button><button class="back go" id="cGo">Close the day</button></div>`,()=>{$('#gX').onclick=$('#cNo').onclick=closeSettings;$('#cNo').focus({preventScroll:true});
+  $('#cGo').onclick=async()=>{const b=$('#cGo');b.disabled=true;b.textContent='Closing';$('#cErr').textContent='';let did;try{did=await closeNow(day)}catch(e){console.error('close failed',e);if(sheetOn==='close'){b.disabled=false;b.textContent='Close the day';$('#cErr').textContent='That did not go through. Check your connection and try again.'}return}
+   if(sheetOn==='close')closeSheet();if(T.here())T.leave();else refresh();if(!did)T.toast('This day was closed already.')}})}
 function renderRail(){if(!live())return waiting();const w=W(),l=R.dayTickets(X,w),n=l.filter(t=>t.servedOn).length;
- shell(ic('ticket'),'#fff3c9',"Today's tickets",l.length?`${n} of ${l.length} served · closes at ${closeAt()}`:toDay(w),`${l.map(t=>ticketCard(t,t.id===openId)).join('')||empty('Nothing on the rail','Add a task and it prints as a ticket.')}<button class="mini" data-a="add">+ Add a task</button>`);
- $('#panel').classList.add('tall');ticketEvents(()=>{openId=null;rerender()},{open:b=>{const id=b.closest('[data-id]').dataset.id;openId=openId===id?null:id;rerender();$('#items').querySelector(`[data-id="${CSS.escape(id)}"] .th`)?.focus({preventScroll:true})},add:()=>openTask()});
+ shell(ic('ticket'),'#fff3c9',shut()?"Tomorrow's tickets":"Today's tickets",shut()?'You can serve these from midnight':l.length?`${n} of ${l.length} served · closes at ${closeAt()}`:toDay(w),`${l.map(t=>ticketCard(t,t.id===openId)).join('')||empty('Nothing on the rail','Add a task and it prints as a ticket.')}<div class="row"><button class="mini" data-a="add">+ Add a task</button>${closeBtn(l)}</div>`);
+ $('#panel').classList.add('tall');ticketEvents(()=>{openId=null;rerender()},{open:b=>{const id=b.closest('[data-id]').dataset.id;openId=openId===id?null:id;rerender();$('#items').querySelector(`[data-id="${CSS.escape(id)}"] .th`)?.focus({preventScroll:true})},add:()=>openTask(),shut:closeCard});
  if(jump){jump=false;const c=$('#items .ticket.open');if(c)$('#items').scrollTop=c.offsetTop-6}}
 
 /* ---------- forms ---------- */
@@ -122,21 +134,21 @@ function taskForm(){const d=draft;d.ph='A step';const guess=()=>R.gauge(d.name,d
 const taskCard=t=>`<button class="card tap ${t.servedOn?'served':''}" data-a="see" data-id="${esc(t.id)}"><h4><span>${esc(t.t)}</span><em>${t.servedOn?'served ✓':'+'+R.taskCoins(t,W())}</em></h4>${t.steps.length?cells(t.steps.length,t.steps.filter(s=>s.d).length):''}${R.lateDays(t,W())&&!t.servedOn?`<div class="sub">${pl(R.lateDays(t,W()),'day')} late</div>`:''}</button>`;
 function renderBook(){if(!live())return waiting();if(look)return renderTask(look);const w=W(),l=R.dayTickets(X,w),t=R.tally(X,w),next=Object.values(X.tasks).filter(q=>!q.servedOn&&!q.hid&&q.plan>w).sort((a,b)=>a.plan<b.plan?-1:1),off=isOff(w),price=R.offPrice(X,w),n=Object.values(X.led).filter(q=>q.kind==='off'&&R.monthOf(q.day)===M()).length;
  const past=Object.values(X.days).sort((a,b)=>a.day<b.day?1:-1).slice(0,10),reps=Object.values(X.habits).filter(h=>!h.end&&!R.scheduled(h,w));
- shell(ic('book'),'#f9d3dc','Recipe book',`${toDay(w)} · closes at ${closeAt()}`,`${l.length?l.map(taskCard).join(''):empty(off?'Day off':'A blank page',off?'Anything you serve still pays.':'Add a task and it prints as a ticket on the rail.')}
- <button class="mini" data-a="add">+ Add a task</button>
+ shell(ic('book'),'#f9d3dc','Recipe book',`${toDay(w)} · ${shut()?'starts at midnight':'closes at '+closeAt()}`,`${l.length?l.map(taskCard).join(''):empty(off?'Day off':'A blank page',off?'Anything you serve still pays.':'Add a task and it prints as a ticket on the rail.')}
+ <div class="row"><button class="mini" data-a="add">+ Add a task</button>${closeBtn(l)}</div>
  ${t.pay?`<h5>Tonight's takings</h5><div class="tally">${tallyRows(t)}</div>`:''}
  ${next.length?'<h5>Coming up</h5>'+next.slice(0,20).map(q=>`<button class="line" data-a="see" data-id="${esc(q.id)}"><span>${esc(q.t)}</span><span>${dayWord(q.plan)}</span></button>`).join(''):''}
  ${reps.length?'<h5>Repeating</h5>'+reps.map(h=>`<div class="line"><span>${esc(h.t)}</span><button class="mini plain" data-a="stop" data-id="${esc(h.id)}" data-sure="Tap to stop">${REPEAT[h.repeat]}</button></div>`).join(''):''}
  ${past.length?'<h5>Earlier pages</h5>'+past.map(d=>`<details class="line"><summary><span>${toDay(d.day)}</span><span>${d.off&&!d.worked?'day off':`${d.served.length} served`} · +${d.pay}</span></summary><div class="sub">${[d.served.length?'Served: '+d.served.map(q=>esc(q.t)).join(', '):'',d.missed.length?'Left over: '+d.missed.map(esc).join(', '):'',d.gone.length?'Expired: '+d.gone.map(esc).join(', '):''].filter(Boolean).join('. ')}.</div></details>`).join(''):''}
- <h5>Rest</h5><div class="row"><button class="mini plain" data-a="off" ${off?'':`data-sure="${price?`Tap again: ${price} coins`:'Tap again to rest'}"`}>${off?'Cancel day off':'Take the day off'}</button></div><div class="sub note">${price&&!off?`Your 4 free days off are used. The next costs ${price} coins.`:`${Math.max(0,4-n)} of 4 free days off left this month. A day off keeps your streak and your share of the pool.`}</div>`);
- act({see:b=>openTicket(b.dataset.id),add:()=>openTask(),stop:b=>quiet(patch('habits',b.dataset.id,{end:w})),off:()=>{if(off)return quiet(del('led','off_'+w));if(price&&bal().wallet-price< -R.DEBT)return T.toast('Not enough coins for an extra day off');quiet(put('led','off_'+w,{kind:'off',day:w,amt:price,at:Date.now()}));T.toast('Day off. See you tomorrow.')}})}
+ <h5>Rest</h5><div class="row"><button class="mini plain" data-a="off" ${off?'':`data-sure="${price?`Tap again: ${price} coins`:'Tap again to rest'}"`}>${off?'Cancel day off':shut()?'Take tomorrow off':'Take the day off'}</button></div><div class="sub note">${price&&!off?`Your 4 free days off are used. The next costs ${price} coins.`:`${Math.max(0,4-n)} of 4 free days off left this month. A day off keeps your streak and your share of the pool.`}</div>`);
+ act({shut:closeCard,see:b=>openTicket(b.dataset.id),add:()=>openTask(),stop:b=>quiet(patch('habits',b.dataset.id,{end:w})),off:()=>{if(off)return quiet(del('led','off_'+w));if(price&&bal().wallet-price< -R.DEBT)return T.toast('Not enough coins for an extra day off');quiet(put('led','off_'+w,{kind:'off',day:w,amt:price,at:Date.now()}));T.toast(shut()?'Tomorrow is a day off.':'Day off. See you tomorrow.')}})}
 function openTicket(id){if(R.dayTickets(X,W()).some(t=>t.id===id)){openId=id;jump=true;return T.go('rail')}look=id;rerender();$('#items').scrollTop=0}
 const tallyRows=t=>[['Dishes',t.take],t.extra&&['Weekend, all served',t.extra],t.wage&&[`Wage, day ${t.streak}`,t.wage],t.bonus&&[`Tips ${t.pct}%${t.early?', early finish':''}`,t.bonus]].filter(Boolean).map(([a,b])=>`<div><span>${a}</span><b>+${b}</b></div>`).join('')+`<div class="sum"><span>Total</span><b>+${t.pay}</b></div>`;
 
 /* ---------- settings ---------- */
 const hourSel=(k,a,b,v)=>`<select id="f${k}" data-f="${k}">${Array.from({length:b-a+1},(_,i)=>a+i).map(h=>`<option value="${h}" ${h===+v?'selected':''}>${R.hourName(h)}</option>`).join('')}</select>`;
 /* the settings menu: a card over the town, from the gear at the bottom right */
-function settings(){if(!need())return;const h=R.hoursFor(X.set,R.addDays(W(),1)),was={pool:X.set.pool,open:h.open,close:h.close};
+function settings(){if(!need())return;const h=R.hoursFor(X.set,R.addDays(today(),1)),was={pool:X.set.pool,open:h.open,close:h.close};
  sheet('settings',`<header class="bar"><h3>Settings</h3><button class="x" id="gX" aria-label="Close settings">×</button></header>
  <h5>Your town</h5><label class="f">Cash pool each month<input type="number" id="fPool" inputmode="numeric" min="1" max="10000000" value="${esc(was.pool)}"></label>
  <div class="row two"><label class="f">Opens${hourSel('open',0,12,h.open)}</label><label class="f">Closes${hourSel('close',15,24,h.close)}</label></div>
@@ -147,12 +159,12 @@ function settings(){if(!need())return;const h=R.hoursFor(X.set,R.addDays(W(),1))
   const now=()=>({pool:Math.round(+$('#fPool').value),open:+$('#fopen').value,close:+$('#fclose').value}),upd=()=>{const n=now();$('#gSave').disabled=!Object.keys(was).some(k=>n[k]!==was[k])};
   for(const k of ['#fPool','#fopen','#fclose'])$(k).oninput=upd;$('#gX').onclick=closeSettings;$('#gX').focus({preventScroll:true});
   $('#gSave').onclick=()=>{const n=now();if(!(n.pool>0&&n.pool<=1e7))return bad('#fPool');const d={};if(n.pool!==was.pool)d.pool=n.pool;
-   if(n.open!==was.open||n.close!==was.close){const from=R.addDays(W(),1);d.hours=[...(X.set.hours||[]).filter(q=>q.from!==from),{from,open:n.open,close:n.close}]}
+   if(n.open!==was.open||n.close!==was.close){const from=R.addDays(today(),1);d.hours=[...(X.set.hours||[]).filter(q=>q.from!==from),{from,open:n.open,close:n.close}]}
    quiet(patch('set','main',d));closeSettings();T.toast('Saved');refresh()};
   $('#sheet [data-seg=tod]').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#sheet [data-seg=tod]').querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',q===b));T.setTod(+b.dataset.v)};
   $('#gTell').onclick=()=>feedback('idea');
   $('#gOut').onclick=e=>{const b=e.currentTarget;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap to sign out';return}b.disabled=true;b.textContent='Signing out';auth.signOut()}})}
-function closeSettings(){if(sheetOn!=='settings'&&sheetOn!=='feedback')return;closeSheet();$('#gear').focus({preventScroll:true});refresh()}
+function closeSettings(){if(!/^(settings|feedback|close)$/.test(sheetOn))return;const back=sheetOn!=='close';closeSheet();if(back)$('#gear').focus({preventScroll:true});refresh()}
 /* requests, ideas and problems go to the feedback table */
 const TELL={item:['Shop item','Which treat should every town have, and in which shop?'],idea:['Idea','What would make Township better?'],problem:['Problem','What went wrong, and what were you doing?']};
 function feedback(kind,shop=null){if(!need())return;
@@ -171,7 +183,7 @@ $('#sheet').addEventListener('pointerdown',e=>{if(e.target===e.currentTarget)clo
 /* ---------- goals ---------- */
 const PIC={wine:'grapes',cheese:'cheese',cow:'cow',kimchi:'onggi'};
 function renderPlot(p){if(!live())return waiting();if(draft&&draft.kind==='goal'){draft.plot=p;return goalForm()}const l=goalsIn(p),P=R.PLOTS[p];
- shell(ic(PIC[p]),'#e1def5',P.n,p==='cow'?'Goals you do again and again':`Goals that take ${p==='wine'?'months':p==='cheese'?'about a month':'a week or so'}`,l.map(g=>{const n=R.goalTotal(g),k=R.goalDone(g),T0=R.goalPay(g),by=R.goalBy(g),ok=R.goalOnTime(g,W()),each=Math.floor(T0/n);
+ shell(ic(PIC[p]),'#e1def5',P.n,p==='cow'?'Goals you do again and again':`Goals that take ${p==='wine'?'months':p==='cheese'?'about a month':'a week or so'}`,l.map(g=>{const n=R.goalTotal(g),k=R.goalDone(g),T0=R.goalPay(g),by=R.goalBy(g),ok=R.goalOnTime(g,today()),each=Math.floor(T0/n);
   return `<div class="card ${g.doneOn?'served':''}" data-g="${esc(g.id)}"><h4><span>${esc(g.t)}</span><em>${g.doneOn?'ready ✓':'+'+(ok?2*T0:T0)}</em></h4><div class="sub">${k} of ${n} ${p==='cow'?'times':n===1?'step':'steps'}${g.doneOn?`, ready ${toDay(g.doneOn)}${ok?', on time':''}`:`. Each pays ${each}. ${ok?`Finish by ${toDay(by)} for ${T0} more.`:`The date was ${toDay(by)}, so the extra ${T0} is gone.`}`}</div>${cells(n,k)}
   ${p==='cow'?`<div class="row">${g.doneOn?'':'<button class="mini" data-a="milk">Did it once</button>'}${k?'<button class="mini plain" data-a="unmilk">Undo one</button>':''}</div>`:g.doneOn?'':g.steps.map((s,i)=>`<div class="stepbox ${s.d?'done':''}"><label><input type="checkbox" data-k="${i}" ${s.d?'checked':''}><span>${esc(s.t)}</span></label></div>`).join('')}
   <div class="row small"><button data-a="edit">Edit</button><button data-a="del" data-sure="">Delete</button></div></div>`}).join('')||empty('Nothing planted yet',p==='cow'?'Good for a number to reach: 20 gym visits, 12 practice interviews.':p==='wine'?'Good for the big ones: a new language, a new job.':p==='cheese'?'Good for a course, or a book or two.':'Good for something you can finish in a week.'),'<button class="mini" id="addGoal" data-a="add">+ Add a goal</button>');
@@ -179,9 +191,9 @@ function renderPlot(p){if(!live())return waiting();if(draft&&draft.kind==='goal'
  const G=b=>X.goals[b.closest('[data-g]').dataset.g];
  act({add:()=>openGoal(p),milk:b=>progress(G(b),{n:(G(b).n||0)+1},b),unmilk:b=>progress(G(b),{n:Math.max(0,(G(b).n||0)-1)},b),edit:b=>{const g=G(b);draft={kind:'goal',id:g.id,plot:p,name:g.t,steps:(g.steps||[]).map(s=>({...s})),count:g.count||10,due:R.goalBy(g),dueSet:true,fixed:R.goalDone(g)>0};goalForm()},del:b=>quiet(del('goals',G(b).id))})}
 /* a goal's coins go straight to the jar; ticking back takes them out again */
-function progress(g,d,el){const q={...g,...d},w=W(),due=R.goalDue(q,R.goalDone(q),w),paid=g.paid||0,diff=due-paid,ready=R.goalDone(q)>=R.goalTotal(q);
- quiet(patch('goals',g.id,{...d,paid:due,doneOn:ready?g.doneOn||w:null}));if(diff)quiet(put('led','g_'+uid(),{kind:'goal',day:w,amt:diff,t:g.t,goal:g.id,at:Date.now()}));
- if(diff>0){T.fly(el,'#wCoins');T.sparkle(g.plot);T.toast(ready?`${g.t} is ready${R.goalOnTime(q,w)?', on time':''}! +${diff} coins`:`${g.t}: +${diff} coins`)}}
+function progress(g,d,el){const q={...g,...d},w=W(),c=today(),due=R.goalDue(q,R.goalDone(q),c),paid=g.paid||0,diff=due-paid,ready=R.goalDone(q)>=R.goalTotal(q);
+ quiet(patch('goals',g.id,{...d,paid:due,doneOn:ready?g.doneOn||c:null}));if(diff)quiet(put('led','g_'+uid(),{kind:'goal',day:w,amt:diff,t:g.t,goal:g.id,at:Date.now()}));
+ if(diff>0){T.fly(el,'#wCoins');T.sparkle(g.plot);T.toast(ready?`${g.t} is ready${R.goalOnTime(q,c)?', on time':''}! +${diff} coins`:`${g.t}: +${diff} coins`)}}
 function openGoal(p='kimchi'){if(!need())return;draft={kind:'goal',plot:p,name:'',steps:[{t:'',d:false}],count:10};if(T.here()===p)goalForm();else T.go(p)}
 function goalForm(){const d=draft,cow=d.plot==='cow',P=R.PLOTS[d.plot];d.ph='A milestone';if(!cow&&!d.steps.length)d.steps.push({t:'',d:false});if(!d.dueSet)d.due=R.addDays(W(),P.days);
  shell(ic(PIC[d.plot]),'#e1def5',d.id?'Edit goal':'New goal',`Grows as ${P.n.toLowerCase()}`,`${d.id?'':`<div class="f">How long will it take?${seg('plot',Object.entries(R.PLOTS).map(([k,q])=>[k,q.term]),d.plot)}</div>`}
@@ -216,7 +228,7 @@ function giftForm(){const d=draft;shell(ic('gift'),'#f9d3dc','Treat a friend',`$
 
 /* ---------- coin jar ---------- */
 function renderJar(){if(!live())return waiting();const b=bal(),t=R.tally(X,W()),mo=X.months[M()],log=Object.values(X.led).filter(l=>['buy','goal','off','save'].includes(l.kind)&&l.amt).sort((a,q)=>q.at-a.at).slice(0,12),rate=R.saveRate(mo.run);
- shell(ic('jar'),'#fdeeb8','Coin jar',b.wallet<0?'You are in debt':`${fmt(b.wallet)} coins to spend`,`<div class="card"><h4><span>In the jar</span><em class="${b.wallet<0?'debt':''}">${fmt(b.wallet)}</em></h4><div class="sub">${b.wallet<0?'New coins pay this back first. It costs 3% on the 1st.':t.pay?`${t.pay} more land tonight at ${closeAt()}.`:'Serve a dish and its coins land at closing time.'} You get ${R.ALLOW} coins on the 1st of each month.</div></div>
+ shell(ic('jar'),'#fdeeb8','Coin jar',b.wallet<0?'You are in debt':`${fmt(b.wallet)} coins to spend`,`<div class="card"><h4><span>In the jar</span><em class="${b.wallet<0?'debt':''}">${fmt(b.wallet)}</em></h4><div class="sub">${b.wallet<0?'New coins pay this back first. It costs 3% on the 1st.':t.pay?`${t.pay} more land tonight at ${closeAt()}.`:shut()?'Today is closed and its coins are in.':'Serve a dish and its coins land at closing time.'} You get ${R.ALLOW} coins on the 1st of each month.</div></div>
  <div class="card"><h4><span>Savings</span><em>${fmt(b.save)}</em></h4><div class="sub">Earns ${rate}% on the 1st. The rate grows by half a point for every month you keep something in, up to 6%.</div><div class="row"><button class="mini" data-a="in" data-n="50" ${b.wallet<50?'disabled':''}>Save 50</button><button class="mini" data-a="in" data-n="${Math.max(0,b.wallet)}" ${b.wallet<1?'disabled':''}>Save all</button><button class="mini plain" data-a="out" data-n="${Math.min(50,b.save)}" ${b.save<1?'disabled':''}>Take ${Math.min(50,b.save)||50}</button></div></div>
  ${log.length?'<h5>Lately</h5>'+log.map(l=>`<div class="line"><span>${esc(l.kind==='save'?l.amt>0?'To savings':'From savings':l.kind==='off'?'Extra day off':l.t)}</span><span>${l.kind==='goal'?(l.amt>0?'+':''):l.amt>0?'−':'+'}${fmt(l.kind==='goal'?l.amt:Math.abs(l.amt))}</span></div>`).join(''):''}`);
  const mv=n=>{if(n)quiet(put('led',uid(),{kind:'save',day:W(),amt:n,at:Date.now()}))};act({in:e=>mv(Math.min(+e.dataset.n,Math.max(0,bal().wallet))),out:e=>mv(-Math.min(+e.dataset.n,bal().save))})}
@@ -265,9 +277,9 @@ function door(kind,note='',to=''){const D=DOORS[kind];if(sheetOn===kind&&!note)r
 /* the bill: every day that closed since you last looked */
 function news(){const seen=X.set.seen||X.set.thru;if(seen>=X.set.thru||T.busy()||draft)return;const days=Object.values(X.days).filter(d=>d.day>seen&&d.day<=X.set.thru).sort((a,b)=>a.day<b.day?-1:1),done=()=>quiet(patch('set','main',{seen:X.set.thru}));
  const mo=Object.values(X.months).filter(m=>m.last&&m.from>seen&&m.from<=W()).sort((a,b)=>a.month<b.month?1:-1)[0];if(!days.length&&!mo)return done();const sum=days.reduce((s,d)=>s+d.pay,0),one=days.length===1?days[0]:null,sv=days.reduce((s,d)=>s+d.saved,0),fr=days.reduce((s,d)=>s+d.friends,0),gone=days.flatMap(d=>d.gone),blank=R.diffDays(seen,X.set.thru)-days.length,L=days[days.length-1];
- sheet('news',`<h3>${one?`${toDay(one.day)}, closed`:days.length?`${days.length} days closed`:'A new month'}</h3>${one?(one.pay?`<div class="tally">${tallyRows(one)}</div>`:`<p>${one.off?'A day off. Your streak is safe.':'Nothing was served, so the streak starts again today.'}</p>`):days.length?`<div class="tally">${days.slice(-6).map(d=>`<div><span>${toDay(d.day)}</span><b>+${d.pay}</b></div>`).join('')}<div class="sum"><span>Total</span><b>+${fmt(sum)}</b></div></div>`:''}
+ sheet('news',`<h3>${one?`${toDay(one.day)}, closed`:days.length?`${days.length} days closed`:'A new month'}</h3>${one?(one.pay?`<div class="tally">${tallyRows(one)}</div>`:`<p>${one.off?'A day off. Your streak is safe.':'Nothing was served, so the streak starts again.'}</p>`):days.length?`<div class="tally">${days.slice(-6).map(d=>`<div><span>${toDay(d.day)}</span><b>+${d.pay}</b></div>`).join('')}<div class="sum"><span>Total</span><b>+${fmt(sum)}</b></div></div>`:''}
  ${days.length?`<p class="sub">Cash pool: ${fmt(sv)} saved, ${fmt(fr)} to friends.${L.missed.length&&L.day===X.set.thru&&L.missed.length>L.gone.length?` ${pl(L.missed.length-L.gone.length,'ticket')} carried over.`:''}${blank>0&&days.length?` ${pl(blank,'more day')} closed with nothing served.`:''}${gone.length?` Expired after two weeks: ${gone.map(esc).join(', ')}.`:''}</p>`:''}
- ${mo?`<div class="card"><h4><span>${R.monthName(R.prevMonth(mo.month))} is done</span></h4><div class="sub">You saved ${fmt(mo.last.saved)}. ${fmt(mo.last.friends)} goes to friends, and the pot now holds ${fmt(mo.owed)}. Your allowance of ${mo.allow} coins is in the jar${mo.interest?`, with ${mo.interest} in interest on your savings`:''}${mo.debt?`, less ${mo.debt} for your debt`:''}.</div></div>`:''}<button class="back go" id="ok">Start the day</button>`,()=>{$('#ok').onclick=()=>{if(sum)T.fly('#ok','#wCoins');closeSheet();done()}})}
+ ${mo?`<div class="card"><h4><span>${R.monthName(R.prevMonth(mo.month))} is done</span></h4><div class="sub">You saved ${fmt(mo.last.saved)}. ${fmt(mo.last.friends)} goes to friends, and the pot now holds ${fmt(mo.owed)}. Your allowance of ${mo.allow} coins is in the jar${mo.interest?`, with ${mo.interest} in interest on your savings`:''}${mo.debt?`, less ${mo.debt} for your debt`:''}.</div></div>`:''}<button class="back go" id="ok">${shut()?'See you tomorrow':'Start the day'}</button>`,()=>{$('#ok').onclick=()=>{if(sum)T.fly('#ok','#wCoins');closeSheet();done()}})}
 
 /* ---------- start ---------- */
 let closing=null;const close=()=>closing||=settle().finally(()=>{closing=null});

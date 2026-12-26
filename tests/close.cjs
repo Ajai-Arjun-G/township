@@ -1,0 +1,26 @@
+/* Closing the day before the closing hour: one device, two at once, and without a connection. node tests/close.cjs d|m */
+const assert=require('assert');(async()=>{const o=process.argv[2]||'d',m=o==='m',vp=m?{width:390,height:844}:{width:1200,height:750},{p,b,go,st}=await require('./helper.cjs').open(0,vp,m),S=async n=>{await p.evaluate(()=>__town.render());await p.waitForTimeout(400);await p.screenshot({path:`${process.env.SHOTS||'/tmp/'}close_${o}${n}.jpg`,type:'jpeg',quality:88})};
+const D='2026-12-22',mail=`cl${o}${Date.now()}@example.com`,X=(w,f)=>w.evaluate(`import('./store.js').then(({X})=>(${f}))`),coins=w=>w.textContent('#coins').then(t=>+t.replace(/\D/g,'')),enter=async(w,id)=>{await w.evaluate(id=>{__town.enterItem(id)},id);await st(2)};
+const task=(t,size,o={})=>p.evaluate(async([t,size,o])=>{const s=await import('./store.js');await s.put('tasks',s.uid(),{t,size,steps:[],plan:'2026-12-22',first:'2026-12-22',made:Date.now(),...o})},[t,size,o]);
+const open=()=>p.evaluate(()=>document.querySelector('#sheet').classList.contains('on')),btn=()=>p.locator('[data-a=shut]').count();
+await go(D+'T14:00');await p.waitForSelector('#door');await p.fill('#uMail',mail);await p.fill('#uPass','a good password');await p.click('#uDoor');await p.waitForSelector('#uGo');await p.click('#uGo');await st();
+await enter(p,'rail');assert.equal(await btn(),0,'nothing to close on an empty day');await task('Ironing','regular');await task('Mock interview','big');await task('Buy stamps','small',{plan:'2026-12-23',first:'2026-12-23'});
+await p.evaluate(async()=>{const s=await import('./store.js');await s.put('habits',s.uid(),{t:'Drink water',size:'habit',steps:[],repeat:'daily',start:'2026-12-22',made:Date.now(),streak:0,last:null})});
+await p.waitForFunction(()=>document.querySelectorAll('.ticket').length===3);await p.locator('.ticket',{hasText:'Ironing'}).locator('input').check();await st(1);await S(0);
+await p.click('[data-a=shut]');const card=await p.textContent('#sheet');assert.match(card,/Mock interview/);assert.match(card,/Drink water/);assert.match(card,/Total\+30/);await S(1);await p.click('#cNo');assert.equal(await open(),false);assert.equal(await X(p,'X.set.thru'),'2026-12-21','keeping it open changes nothing');
+/* no connection: the card says so, and nothing is lost */
+await p.click('[data-a=shut]');await p.route('**/rpc/close_days*',r=>r.abort());await p.click('#cGo');await p.waitForFunction(()=>/did not go through/.test(document.querySelector('#cErr')?.textContent));assert.equal(await coins(p),300);await p.unroute('**/rpc/close_days*');await p.click('#cNo');
+/* a second device that has the same card open */
+const c2=await b.newContext({viewport:vp,storageState:await p.context().storageState()}),q=await c2.newPage();q.setDefaultTimeout(15000);q.on('pageerror',e=>console.log('ERR2',e.message));await q.goto(`http://localhost:8123/index.html?manual&tod=0&now=${D}T14:00`);await q.waitForFunction(()=>window.__town&&document.body.classList.contains('live'));for(let i=0;i<4;i++){await q.evaluate(()=>{__town.step(1)});await q.waitForTimeout(100)}
+await q.evaluate(()=>{__town.enterItem('rail')});for(let i=0;i<4;i++){await q.evaluate(()=>{__town.step(1)});await q.waitForTimeout(100)}await q.click('[data-a=shut]');await p.click('[data-a=shut]');
+await Promise.all([p.click('#cGo'),q.click('#cGo')]);for(const w of [p,q]){for(let i=0;i<8;i++){await w.evaluate(()=>{__town.step(1)});await w.waitForTimeout(100)}await w.waitForFunction(()=>document.querySelector('#coins').textContent==='330')}
+assert.deepEqual(await X(p,'Object.values(X.days).map(d=>[d.day,d.pay,d.served.length,d.missed.length])'),[[D,30,1,1]],'closed and paid once');assert.equal(await X(q,'X.set.thru'),D);
+await p.waitForSelector('#ok');assert.match(await p.textContent('#ok'),/See you tomorrow/);await S(2);await p.click('#ok');await st(1);
+/* closed: tomorrow is on the rail, can be planned and not started; the shops are open */
+assert.match(await p.textContent('#rail'),/Tomorrow: 3 tickets/);await S(3);await enter(p,'rail');assert.equal(await btn(),0);assert.equal(await p.locator('.ticket input:not([disabled])').count(),0);assert.match(await p.textContent('#panel'),/Tomorrow's tickets/);await S(4);
+await p.evaluate(()=>__town.ui.tick());assert.equal(await X(p,'X.set.thru'),D);await p.click('[data-a=add]');await st(1);assert.match(await p.textContent('[data-seg=when]'),/Next day/);await p.click('#cancel');await st(1);
+/* past the closing hour nothing more happens; at midnight the new day starts */
+for(const [now,shut] of [[D+'T23:30',true],['2026-12-23T00:05',false]]){await go(now);await st(2);await p.waitForFunction(()=>document.body.classList.contains('live'));assert.equal(await coins(p),330,now);assert.equal(await X(p,'X.set.thru'),D);assert.equal(/Tomorrow/.test(await p.textContent('#rail')),shut)}
+await enter(p,'rail');const t=p.locator('.ticket',{hasText:'Mock interview'});assert.match(await t.textContent(),/\+32/);await t.locator('input').check();await st(1);assert.equal(await btn(),1);
+await p.evaluate(()=>document.querySelector('#panel .back')?.click());await st(2);await go('2026-12-23T10:00');await st(2);const early=await X(p,'Object.keys(X.days).length');assert.equal(early,1);
+console.log('close ok',o);await b.close()})().catch(e=>{console.log('FAILED',e.stack.slice(0,900));process.exit(1)})

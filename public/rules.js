@@ -45,7 +45,12 @@ export const taskCoins=(t,day)=>Math.max(1,Math.round(baseCoins(t)*lateFactor(t,
 
 /* ---------- the calendar ---------- */
 export function hoursFor(set,day){let h={open:6,close:23};for(const q of [...(set.hours||[])].sort((a,b)=>a.from<b.from?-1:1))if(q.from<=day)h=q;return h}
-export function workday(set,now=clock.now()){const d=iso(now);return now.getHours()>=hoursFor(set,d).close?addDays(d,1):d}
+/* the day new work counts for: today, or tomorrow once today is closed, by the clock or by hand (closed through today) */
+export function workday(set,now=clock.now()){const d=iso(now);return now.getHours()>=hoursFor(set,d).close||set.thru===d?addDays(d,1):d}
+/* closed for today: tomorrow can be planned, but nothing can be served before it starts at midnight */
+export const shut=(set,now=clock.now())=>workday(set,now)>iso(now);
+/* tickets that were served for a day that had already closed, on a device that did not know yet */
+export const strays=X=>Object.values(X.tasks).some(t=>t.servedOn&&t.servedOn<=X.set.thru);
 export function scheduled(h,day){if(day<h.start||(h.end&&day>=h.end))return false;const w=toDate(day).getDay();return h.repeat==='daily'||(h.repeat==='weekdays'&&w>0&&w<6)||(h.repeat==='weekly'&&w===toDate(h.start).getDay())}
 export const instId=(h,day)=>`h_${h.id}_${day}`;
 export const instance=(h,day,isOff)=>({id:instId(h,day),hid:h.id,t:h.t,size:h.size,steps:h.steps.map(t=>({t,d:false})),plan:day,first:day,made:h.made||0,repeat:h.repeat,sig:runNow(h,day,isOff),virtual:true});
@@ -58,7 +63,7 @@ export function dayTickets(X,day){const isOff=d=>!!X.led['off_'+d],out=[];
  for(const t of Object.values(X.tasks)){if(t.hid){if(t.plan===day)out.push(t)}else if(t.servedOn?t.servedOn===day:t.plan<=day)out.push(t)}
  for(const h of Object.values(X.habits))if(scheduled(h,day)&&!X.tasks[instId(h,day)])out.push(instance(h,day,isOff));
  return out.sort((a,b)=>(isDish(b)-isDish(a))||(a.made||0)-(b.made||0)||(a.id<b.id?-1:1))}
-export const shopOpen=(X,now=clock.now())=>{const d=iso(now),h=hoursFor(X.set,d),w=workday(X.set,now);if(now.getHours()>=h.close||now.getHours()<h.open||X.led['off_'+w])return true;const q=dayTickets(X,w).filter(isDish);return q.length>0&&q.every(t=>t.servedOn)};
+export const shopOpen=(X,now=clock.now())=>{const d=iso(now),h=hoursFor(X.set,d),w=workday(X.set,now);if(w>d||now.getHours()<h.open||X.led['off_'+w])return true;const q=dayTickets(X,w).filter(isDish);return q.length>0&&q.every(t=>t.servedOn)};
 
 /* ---------- the tally of one day ---------- */
 export function streakBefore(X,day){for(let i=1;i<=62;i++){const d=addDays(day,-i);if(d<X.set.start)return 0;const r=X.days[d];if(!r){if(X.led['off_'+d])continue;return 0}if(r.off&&!r.worked)continue;return r.worked?r.streak:0}return 0}

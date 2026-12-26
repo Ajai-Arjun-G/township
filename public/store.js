@@ -2,7 +2,7 @@
    X is what the town shows. A tap changes X at once and is saved right after; other devices are told to read again. */
 import {createClient} from './lib/supabase.js';
 import {SUPABASE_URL,SUPABASE_KEY} from './config.js';
-import {prevMonth,closeDays,workday,addDays,monthOf} from './rules.js';
+import {prevMonth,closeDays,workday,addDays,monthOf,shut,strays} from './rules.js';
 import {LISTS,fromRow,toRow,hourRows,parcel} from './tables.js';
 const ALL=Object.keys(LISTS),none=()=>({set:null,months:{},tasks:{},habits:{},goals:{},treats:{},days:{},led:{}});
 export const X=none();
@@ -80,8 +80,12 @@ export const sendFeedback=(kind,message,about=null)=>ok(sb.from('feedback').inse
 
 /* Close finished days and months: work it out from a fresh read, then save it in one go.
    The database refuses the parcel if another device closed the same days first. */
-let busy=false;
-export async function settle(){if(busy||!store.ready||!X.set)return null;const due=()=>addDays(workday(X.set),-1);if(X.set.thru>=due()&&X.months[monthOf(workday(X.set))])return null;busy=true;
- try{await Promise.all(Object.values(chain));const Y={};await Promise.all(ALL.map(async l=>{Y[l]=shape(l,await rows(l))}));if(!Y.set)return null;
-  const w=workday(Y.set),from=Y.set.thru,upto=addDays(w,-1);if(from<upto||!Y.months[monthOf(w)]){const {error}=await sb.rpc('close_days',parcel(closeDays(Y,upto),from));if(error)throw error}
-  await reload();return true}catch(e){console.error('close failed',e);return null}finally{busy=false}}
+let busy=null;
+const books=job=>busy||=job().finally(()=>{busy=null});
+/* fresh: everything read again. Writes the days up to and including upto; false when there was nothing left to close */
+const fresh=async()=>{await Promise.all(Object.values(chain));const Y={};await Promise.all(ALL.map(async l=>{Y[l]=shape(l,await rows(l))}));return Y};
+async function shutBooks(Y,upto){const from=Y.set.thru;if(from>=upto&&Y.months[monthOf(addDays(from,1))]&&!strays(Y))return false;const {data,error}=await sb.rpc('close_days',parcel(closeDays(Y,upto>from?upto:from),from));if(error)throw error;return data}
+export async function settle(){if(busy||!store.ready||!X.set)return null;if(X.set.thru>=addDays(workday(X.set),-1)&&X.months[monthOf(workday(X.set))]&&!strays(X))return null;
+ return books(async()=>{try{const Y=await fresh();if(!Y.set)return null;await shutBooks(Y,addDays(workday(Y.set),-1));await reload();return true}catch(e){console.error('close failed',e);return null}})}
+/* Close today by hand. True when this call closed it, false when it was closed already, here or on another device. */
+export async function closeNow(day){while(busy)await busy;return books(async()=>{const Y=await fresh();const did=!shut(Y.set)&&workday(Y.set)===day&&await shutBooks(Y,day);await reload();return !!did})}

@@ -180,7 +180,7 @@ function grow(p,k){if(p==='wine')setRipe(k);if(p==='cheese')wheels.forEach((w,i)
 /* ---- item views: fly to one item, look at it head-on, hide the other items ---- */
 const frontTo=new THREE.Vector3(.12,.32,1).normalize().multiplyScalar(120),_d=new THREE.Vector3(),_r=new THREE.Vector3();let dirK=0;
 const wp=(pi,x,y,z)=>new THREE.Vector3(x-PLATS[pi].W/2,y,z-PLATS[pi].D/2).add(STEP.clone().multiplyScalar(pi));
-const ITEMS={rail:{pi:0,zoom:3.3,name:"Today's tickets",sub:'Everything on the rail',focus:()=>wp(0,4.55,2.2,.4)},
+const ITEMS={rail:{pi:0,zoom:3.3,name:'Tickets',sub:'Everything on the rail',focus:()=>wp(0,4.55,2.2,.4)},
  book:{pi:0,zoom:4.6,name:'Recipe book',sub:'One page per day',focus:()=>wp(0,11.2,1.1,3.9)},
  new:{pi:0,zoom:5.6,name:'Ticket printer',sub:'New recipes come out here',focus:()=>wp(0,2.3,1.7,.7)},
  jar:{pi:0,zoom:4.6,name:'Coin jar',sub:'Your spendable coins',focus:()=>wp(0,9.2,2.3,.6)},
