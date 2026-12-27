@@ -51,23 +51,32 @@ export function workday(set,now=clock.now()){const d=iso(now);return now.getHour
 export const shut=(set,now=clock.now())=>workday(set,now)>iso(now);
 /* tickets that were served for a day that had already closed, on a device that did not know yet */
 export const strays=X=>Object.values(X.tasks).some(t=>t.servedOn&&t.servedOn<=X.set.thru);
-export function scheduled(h,day){if(day<h.start||(h.end&&day>=h.end))return false;const w=toDate(day).getDay();return h.repeat==='daily'||(h.repeat==='weekdays'&&w>0&&w<6)||(h.repeat==='weekly'&&w===toDate(h.start).getDay())}
-export const instId=(h,day)=>`h_${h.id}_${day}`;
+/* a week runs from Monday to Sunday; it is known by its Monday */
+export const weekOf=day=>addDays(day,-(toDate(day).getDay()+6)%7);
+/* a weekly ticket can be served on any day of its week: it stays on the rail until then, and Sunday is its last day */
+export const weekly=t=>t.repeat==='weekly';
+const doneBefore=(h,day)=>!!h.last&&h.last<day&&weekOf(h.last)===weekOf(day);
+/* does this ticket have to be served on this day? an open weekly one can wait until Sunday */
+export const dueOn=(t,day)=>!t.hid||!weekly(t)||day===addDays(weekOf(day),6);
+export function scheduled(h,day){if(day<h.start||(h.end&&day>=h.end))return false;const w=toDate(day).getDay();return h.repeat==='daily'||(h.repeat==='weekdays'&&w>0&&w<6)||(weekly(h)&&!doneBefore(h,day))}
+export const instId=(h,day)=>`h_${h.id}_${weekly(h)?weekOf(day):day}`;
 export const instance=(h,day,isOff)=>({id:instId(h,day),hid:h.id,t:h.t,size:h.size,steps:h.steps.map(t=>({t,d:false})),plan:day,first:day,made:h.made||0,repeat:h.repeat,sig:runNow(h,day,isOff),virtual:true});
 export function prevSched(h,day,isOff){for(let i=1;i<=40;i++){const d=addDays(day,-i);if(d<h.start)return null;if(scheduled(h,d)&&!(isOff&&isOff(d)))return d}return null}
 /* streak a repeating ticket will have once it is served on this day */
-export const runNow=(h,day,isOff)=>h.last===day?h.streak:h.last&&h.last===prevSched(h,day,isOff)?(h.streak||0)+1:1;
+export const runNow=(h,day,isOff)=>h.last===day?h.streak:weekly(h)?h.last&&weekOf(h.last)===addDays(weekOf(day),-7)?(h.streak||0)+1:1:h.last&&h.last===prevSched(h,day,isOff)?(h.streak||0)+1:1;
 
 /* every ticket on the rail for one day: planned, carried over and repeating */
-export function dayTickets(X,day){const isOff=d=>!!X.led['off_'+d],out=[];
- for(const t of Object.values(X.tasks)){if(t.hid){if(t.plan===day)out.push(t)}else if(t.servedOn?t.servedOn===day:t.plan<=day)out.push(t)}
- for(const h of Object.values(X.habits))if(scheduled(h,day)&&!X.tasks[instId(h,day)])out.push(instance(h,day,isOff));
- return out.sort((a,b)=>(isDish(b)-isDish(a))||(a.made||0)-(b.made||0)||(a.id<b.id?-1:1))}
-export const shopOpen=(X,now=clock.now())=>{const d=iso(now),h=hoursFor(X.set,d),w=workday(X.set,now);if(w>d||now.getHours()<h.open||X.led['off_'+w])return true;const q=dayTickets(X,w).filter(isDish);return q.length>0&&q.every(t=>t.servedOn)};
+export function dayTickets(X,day){const isOff=d=>!!X.led['off_'+d],out=[],here=new Set();
+ for(const t of Object.values(X.tasks)){if(t.hid&&weekly(t)){if(weekOf(t.servedOn||t.plan)===weekOf(day)){here.add(t.hid);if(t.servedOn?t.servedOn===day:t.plan<=day)out.push(t)}}else if(t.hid){if(t.plan===day)out.push(t)}else if(t.servedOn?t.servedOn===day:t.plan<=day)out.push(t)}
+ for(const h of Object.values(X.habits))if(scheduled(h,day)&&!here.has(h.id)&&!X.tasks[instId(h,day)])out.push(instance(h,day,isOff));
+ return out.sort((a,b)=>(dueOn(b,day)-dueOn(a,day))||(isDish(b)-isDish(a))||(a.made||0)-(b.made||0)||(a.id<b.id?-1:1))}
+/* the tickets that make up this day's work: a weekly one only counts on the day it is served, or on Sunday */
+export const needed=(X,day)=>dayTickets(X,day).filter(t=>t.servedOn||dueOn(t,day));
+export const shopOpen=(X,now=clock.now())=>{const d=iso(now),h=hoursFor(X.set,d),w=workday(X.set,now);if(w>d||now.getHours()<h.open||X.led['off_'+w])return true;const q=needed(X,w).filter(isDish);return q.length>0&&q.every(t=>t.servedOn)};
 
 /* ---------- the tally of one day ---------- */
 export function streakBefore(X,day){for(let i=1;i<=62;i++){const d=addDays(day,-i);if(d<X.set.start)return 0;const r=X.days[d];if(!r){if(X.led['off_'+d])continue;return 0}if(r.off&&!r.worked)continue;return r.worked?r.streak:0}return 0}
-export function tally(X,day){const list=dayTickets(X,day),off=!!X.led['off_'+day],served=list.filter(t=>t.servedOn===day),open=list.filter(t=>!t.servedOn),dishes=served.filter(isDish),before=streakBefore(X,day);
+export function tally(X,day){const list=needed(X,day),off=!!X.led['off_'+day],served=list.filter(t=>t.servedOn===day),open=list.filter(t=>!t.servedOn),dishes=served.filter(isDish),before=streakBefore(X,day);
  const worked=dishes.length>0,perfect=worked&&!open.some(isDish),streak=worked?before+1:off?before:0,wk=isWeekend(day),h=hoursFor(X.set,day);
  const take=served.reduce((s,t)=>s+taskCoins(t,day),0),cut=toDate(day);cut.setHours(h.close-3,0,0,0);
  const early=perfect&&dishes.every(t=>(t.at||0)<=+cut),pct=perfect?Math.min(15,3+streak)*(early?2:1):0;
@@ -105,7 +114,7 @@ export function closeDays(X,upto){const W=[];let d=addDays(X.set.thru,1),guard=0
  for(const t of Object.values(X.tasks)){if(t.servedOn&&t.servedOn<=X.set.thru){const r=X.days[t.servedOn];if(r&&r.served.some(s=>s.id===t.id)){W.push(['del','tasks',t.id]);delete X.tasks[t.id]}
     // served on another device while it was offline, after this day was tallied: it counts today instead
     else {W.push(['patch','tasks',t.id,{servedOn:d,...(t.hid?{plan:d}:{})}]);X.tasks[t.id]={...t,servedOn:d,...(t.hid?{plan:d}:{})}}}
-  else if(t.hid&&!t.servedOn&&t.plan<=X.set.thru){W.push(['del','tasks',t.id]);delete X.tasks[t.id]}}
+  else if(t.hid&&!t.servedOn&&(weekly(t)?addDays(weekOf(t.plan),6):t.plan)<=X.set.thru){W.push(['del','tasks',t.id]);delete X.tasks[t.id]}}
  return W}
 
 /* ---------- goals: four plots, slow dishes ---------- */

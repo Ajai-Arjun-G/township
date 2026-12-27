@@ -36,3 +36,17 @@ console.log('ok');
  assert.equal(R.workday(x.set,t(n,0)),n);assert(!R.shut(x.set,t(n,0)));assert(!R.shopOpen(x,t(n,9)));assert.equal(R.closeDays(x,d).filter(q=>q[1]==='days').length,0);assert.deepEqual(R.dayTickets(x,n).map(q=>q.id),['b']);assert.equal(R.lateDays(x.tasks.b,n),1);
  x.tasks.c=T('c','small',d,{servedOn:d,at:at(d,15)});assert(R.strays(x));R.closeDays(x,d);assert.equal(x.tasks.c.servedOn,n,'served late elsewhere: counts for the next day');assert(!R.strays(x))}
 console.log('closing early ok')
+
+// weekly: on the rail from Monday to Sunday until it is served, once a week, and only Sunday holds it against the day
+{const x=X();x.habits={k:{id:'k',t:'Clean the oven',size:'big',steps:[],repeat:'weekly',start:'2026-12-23',streak:0,last:null}};const on=d=>R.dayTickets(x,d).map(q=>q.id),wk='h_k_2026-12-21';
+ assert.equal(R.weekOf('2026-12-27'),'2026-12-21');assert.equal(R.weekOf('2026-12-28'),'2026-12-28');assert.deepEqual(on('2026-12-22'),[]);for(const d of ['2026-12-23','2026-12-24','2026-12-26','2026-12-27'])assert.deepEqual(on(d),[wk],d);assert.deepEqual(on('2026-12-28'),['h_k_2026-12-28']);
+ // another dish served on Wednesday: a perfect day, shops open, full share; the weekly one stays through the close, half-ticked steps and all
+ const d='2026-12-23';x.tasks={a:T('a','regular',d,{servedOn:d,at:at(d,12)}),[wk]:{...R.dayTickets(x,d)[0],steps:[{t:'one',d:true},{t:'two',d:false}],virtual:undefined}};const r=R.tally(x,d);assert(r.perfect&&!r.missed.length);assert.equal(r.planned,1);near(r.saved,3000/31);assert(R.shopOpen(x,new Date(at(d,13))));
+ R.closeDays(x,d);assert(x.tasks[wk].steps[0].d);assert.deepEqual(on('2026-12-24'),[wk]);
+ // served on Friday: counts there, gone for the rest of the week, back on Monday with its run
+ const y=structuredClone(x),f='2026-12-25';Object.assign(y.tasks[wk],{servedOn:f,at:at(f,12)});Object.assign(y.habits.k,{last:f,streak:1});assert.equal(R.tally(y,f).served.length,1);R.closeDays(y,f);assert(!y.tasks[wk]);const oy=d=>R.dayTickets(y,d).map(q=>q.id);assert.deepEqual(oy('2026-12-26'),[]);assert.deepEqual(oy('2026-12-27'),[]);assert.deepEqual(oy('2026-12-28'),['h_k_2026-12-28']);assert.equal(R.runNow(y.habits.k,'2026-12-30'),2);assert.equal(R.runNow(y.habits.k,'2027-01-04'),1);
+ // never served: missed on Sunday only, then a fresh one
+ R.closeDays(x,'2026-12-27');assert(!x.tasks[wk]);assert.deepEqual(x.days['2026-12-27'].missed,['Clean the oven']);assert(!x.days['2026-12-24']);assert.deepEqual(on('2026-12-28'),['h_k_2026-12-28']);
+ // a ticket made by the older version, named after its day, is not doubled
+ const z=X();z.habits={k:{...x.habits.k,last:null}};z.tasks={h_k_old:{id:'h_k_old',hid:'k',t:'Clean the oven',size:'big',steps:[],plan:d,repeat:'weekly'}};assert.deepEqual(R.dayTickets(z,'2026-12-25').map(q=>q.id),['h_k_old'])}
+console.log('weekly ok')
