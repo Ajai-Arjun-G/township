@@ -6,8 +6,8 @@ function pick(){const all=Object.keys(WAYS);let last='';try{last=localStorage.ge
 /* photos: canvases with one cloud each, on nothing. way: only for tests */
 export function makeCurtain(photos,calm,way){
  const el=document.createElement('div');el.id='clouds';el.setAttribute('aria-hidden','true');if(calm)el.classList.add('calm');document.body.append(el);
- const [dx,dy]=WAYS[way]||WAYS[way=pick()];el.dataset.way=way;el.style.setProperty('--x',dx);el.style.setProperty('--y',dy);
- let shut=false,size='';
+ const [dx,dy]=WAYS[way]||WAYS[way=pick()],face=k=>{el.style.setProperty('--x',dx*k);el.style.setProperty('--y',dy*k)};el.dataset.way=way;face(1);
+ let shut=false,gone=Promise.resolve(),size='';
  /* the bank is packed in three depths, darker the further back, so every cloud in front keeps its shape and no sky shows between them */
  const depths=['#e2e5ec','#f0f2f6',''].map(k=>photos.map(p=>{if(!k)return p;const c=document.createElement('canvas'),g=c.getContext('2d');c.width=p.width;c.height=p.height;g.drawImage(p,0,0);g.globalCompositeOperation='multiply';g.fillStyle=k;g.fillRect(0,0,c.width,c.height);g.globalCompositeOperation='destination-in';g.drawImage(p,0,0);return c}));
  /* the colour behind them all, for a chink between two of the furthest */
@@ -28,6 +28,7 @@ export function makeCurtain(photos,calm,way){
   all.sort((a,b)=>a[4]-b[4]||a[1]-b[1]).forEach(([x,y,s,i,z])=>{const p=depths[z][i],a=base*s,b=a*p.height/p.width;x=Math.max(a*.46,Math.min(w-a*.46,x));y=Math.max(b*.46,Math.min(h-b*.46,y));g.drawImage(p,x-a/2,y-b/2,a,b)});return c}
  function draw(){const s=innerWidth+'x'+innerHeight;if(s===size)return;size=s;el.replaceChildren(layer(),layer(true))}
  return {now(){draw();el.classList.add('still','on','shut');void el.offsetWidth;el.classList.remove('still');shut=true},
-  async close(){if(shut)return;shut=true;draw();el.classList.add('on');await rest(60);void el.offsetWidth;el.classList.add('shut');await rest(calm?350:IN+80)},
-  /* they come once a visit, so the pictures are thrown away afterwards */
-  open(){if(!shut)return;shut=false;el.classList.add('going');el.classList.remove('shut');setTimeout(()=>{el.querySelectorAll('canvas').forEach(c=>c.width=0);el.replaceChildren();el.className=calm?'calm':'';size=''},calm?400:OUT+100)}}}
+  /* back: they come from where they went */
+  async close(back){if(shut)return;shut=true;await gone;face(back?-1:1);draw();el.classList.add('on');await rest(60);void el.offsetWidth;el.classList.add('shut');await rest(calm?350:IN+80)},
+  /* they come seldom, so the pictures are thrown away afterwards */
+  open(){if(!shut)return;shut=false;el.classList.add('going');el.classList.remove('shut');gone=new Promise(done=>setTimeout(()=>{el.querySelectorAll('canvas').forEach(c=>c.width=0);el.replaceChildren();el.className=calm?'calm':'';size='';done()},calm?400:OUT+100))}}}

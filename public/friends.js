@@ -1,6 +1,6 @@
 /* Friends: who you are to them, inviting and answering, how everyone is doing, and who the friends pot is split between.
    What friends see of each other comes from the database as totals (friends_board in supabase/migrations); this file never gets more.
-   U is handed over by ui.js: ic, esc, fmt, pl, toast, seg, bad, card (put a card over the town), close, bal (this month's balance), gifts, live. */
+   U is handed over by ui.js: ic, esc, fmt, pl, toast, seg, bad, card (put a card over the town), close, bal (this month's balance), gifts, live, visit (go to a friend's town). */
 import * as R from './rules.js';
 import {store,friends as db} from './store.js';
 const $=s=>document.querySelector(s);
@@ -37,7 +37,7 @@ const week=f=>`<div class="week" role="img" aria-label="Last seven days: ${f.wee
 function person(f,me){const s=f[span],t=f.week[6].n,on=openId===f.id;
  return `<div class="card pal ${me?'me':''}"><div class="who">${ic(sign(f.picture))}<div><h4><span>${name(f)}</span>${f.streak>1?`<em>${f.streak} in a row</em>`:''}</h4><div class="sub">${me?'What your friends see':t?`${t} done today`:'Nothing done yet today'}</div></div></div>${week(f)}
  <dl><div><dd>${fmt(s.tasks)}</dd><dt>${s.tasks===1?'task':'tasks'} done</dt></div><div><dd>${fmt(s.days)}</dd><dt><u class="on"></u>${s.days===1?'day':'days'} worked</dt></div><div><dd>${fmt(s.perfect)}</dd><dt><u class="gold"></u>perfect ${s.perfect===1?'day':'days'}</dt></div></dl>
- <div class="row small">${me?'<button data-p="me">Change name or picture</button>':`<button data-p="more" data-id="${f.id}" aria-expanded="${on}">${on?'Less':'More'}</button>`}</div>
+ <div class="row ${me?'small':'go'}">${me?'<button data-p="me">Change name or picture</button>':`<button class="mini" data-p="visit" data-id="${f.id}">Visit town</button><button class="link"  data-p="more" data-id="${f.id}" aria-expanded="${on}">${on?'Less':'More'}</button>`}</div>
  ${on?`<div class="sub">In Township since ${R.toDate(f.since).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}.</div><button class="mini plain" data-p="end" data-id="${f.id}" data-sure="Tap again to remove">Remove friend</button>`:''}</div>`}
 const list=()=>`${bar('Friends')}<div class="palslist">
  ${B.asking.map(f=>`<div class="card ask"><div class="who">${ic(sign(f.picture))}<div><h4><span>${name(f)}</span></h4><div class="sub">wants to be friends. You would see each other's numbers.</div></div></div><div class="row"><button class="mini" data-p="yes" data-id="${f.id}">Say yes</button><button class="mini plain" data-p="no" data-id="${f.id}">No, thanks</button></div></div>`).join('')}
@@ -72,6 +72,7 @@ async function invited(){const c=kept.get();if(!c||!B||busy||open())return;kept.
 const byId=id=>B.friends.find(f=>f.id===id);
 const DO={close:()=>U.close(),list:()=>{found=null;code='';show()},add:()=>show('add'),me:()=>{pick='';show('me')},more:b=>{openId=openId===b.dataset.id?null:b.dataset.id;draw()},
  save:b=>{const n=$('#pName').value.trim(),first=!B.me;if(!n)return bad('#pName');run(b,async()=>{await db.save(n,pick);await load()},()=>{if(open())show(first&&(found||!B.friends.length&&!B.asking.length)?'add':'list')})},
+ visit:b=>U.visit(b.dataset.id),
  yes:b=>{const f=B.asking.find(q=>q.id===b.dataset.id);run(b,async()=>{await db.answer(f.id,true);await load()},()=>{toast(`You and ${f.name} are friends`);draw()})},
  no:b=>run(b,async()=>{await db.answer(b.dataset.id,false);await load()},()=>draw()),
  end:b=>run(b,async()=>{await db.end(b.dataset.id);openId=null;await load()},()=>draw()),
@@ -97,4 +98,4 @@ async function split(id,on){const f=byId(id);if(!f)return;f.treats=on;try{await 
 /* the "who for?" part of the gift form */
 const whoField=d=>{const l=[...(B?.friends||[])].sort((a,b)=>b.treats-a.treats);return l.length?`<div class="f">Who for?<div id="fWhoFor" tabindex="-1">${seg('who',[...l.map(f=>[f.id,name(f)]),['other','Someone else']],d.fid)}</div><div class="sub" id="fPart"></div><input type="text" id="fWho" data-f="who" maxlength="40" value="${esc(d.who)}" placeholder="Their name" aria-label="Their name" autocomplete="off" ${d.fid==='other'?'':'hidden'}></div>`:`<label class="f">Who for?<input type="text" id="fWho" data-f="who" maxlength="40" value="${esc(d.who)}" autocomplete="off"></label>`};
 const whoPicked=d=>{const f=B&&byId(d.fid),p=f&&f.treats&&parts()[f.id];$('#fWho').hidden=!!$('#fWhoFor')&&d.fid!=='other';if($('#fPart'))$('#fPart').textContent=!f?'':p?`${f.name}'s part of the pot has ${fmt(Math.max(0,p.left))} left.`:`${f.name} is not in the split, so this comes out of everyone's part.`};
-return {load,show,invited,potCard,split,whoField,whoPicked,byId,choose:()=>{choosing=!choosing},stopChoosing:()=>{choosing=false},pending:()=>!!kept.get(),loaded:()=>!!B||failed,any:()=>!!B?.friends.length}}
+return {week,sign:f=>ic(sign(f.picture),'sm'),load,show,invited,potCard,split,whoField,whoPicked,byId,choose:()=>{choosing=!choosing},stopChoosing:()=>{choosing=false},pending:()=>!!kept.get(),loaded:()=>!!B||failed,any:()=>!!B?.friends.length}}

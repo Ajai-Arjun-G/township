@@ -138,6 +138,8 @@ $('#tod').onclick=()=>setTod((tod+1)%3);
 /* =====================================================================  STATE, CAMERA, UI  */
 const IZ=1.9;
 let nav=1,mode='town',curShop=null;
+/* on a visit to a friend's town only the recipe book opens */
+let visiting=false;const theirs=k=>visiting&&k!=='book';
 const camT=PLATS[nav].pos.clone();const camGoal=camT.clone();let zoomCur=PLATS[nav].zoom,zoomGoal=zoomCur,smooth=true;
 const tweens=[];
 function tween(dur,fn,done){tweens.push({t:0,dur,fn,done})}
@@ -151,7 +153,7 @@ function setNav(i,jump){nav=Math.max(0,Math.min(PLATS.length-1,i));const p=PLATS
 $('#nav').insertAdjacentHTML('beforeend',PLATS.map((p,i)=>`<button data-i="${i}"><span class="l">${p.name}</span><span class="sh">${['Kitchen','Street','Goals','Bank'][i]}</span></button>`).join(''));
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(!b||mode!=='town')return;setNav(+b.dataset.i)});
 addEventListener('resize',moveBlk);addEventListener('orientationchange',()=>setTimeout(moveBlk,200));window.ResizeObserver&&new ResizeObserver(()=>{const k=$('#blk');k.style.transition='none';moveBlk();void k.offsetWidth;k.style.transition=''}).observe($('#nav'));document.fonts&&document.fonts.ready.then(moveBlk);setTimeout(moveBlk,400);
-addEventListener('keydown',e=>{if(stage!=='town'||tour.on())return;if(e.key==='Escape'&&ui.isForm())return ui.cancel();if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='checkbox')return;if($('#sheet').classList.contains('on'))return;if(mode==='town'){if(e.key==='ArrowRight')setNav(nav+1);if(e.key==='ArrowLeft')setNav(nav-1)}else if(mode==='shop'&&e.key==='Escape')leaveShop()});
+addEventListener('keydown',e=>{if(stage!=='town'||tour.on())return;if(e.key==='Escape'&&ui.isForm())return ui.cancel();if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='checkbox')return;if($('#sheet').classList.contains('on'))return;if(mode==='town'){if(e.key==='ArrowRight')setNav(nav+1);if(e.key==='ArrowLeft')setNav(nav-1);if(e.key==='Escape'&&visiting)ui.home()}else if(mode==='shop'&&e.key==='Escape')leaveShop()});
 $('#backTop').onclick=leaveShop;
 const INK='#4a2f3c';
 function isoSVG(U,fn){const polys=[];let X0=1e9,X1=-1e9,Y0=1e9,Y1=-1e9;const P=(x,y,z)=>{const px=(x-z)*.866*U,py=(x+z)*.5*U-y*U;X0=Math.min(X0,px);X1=Math.max(X1,px);Y0=Math.min(Y0,py);Y1=Math.max(Y1,py);return px.toFixed(1)+','+py.toFixed(1)};
@@ -197,7 +199,7 @@ function tourLook(i,look){setNav(i);aim=look?1:0;if(look){camGoal.copy(LOOK[look
 SLOTS.forEach((t,i)=>{ITEMS['task'+i]={pi:0,zoom:6,get name(){return t.task?t.task.t:'Empty clip'},sub:'Recipe ticket',focus:()=>wp(0,t.x,2.3,.4)}});
 for(const s of ST.shopDefs)if(!s.click)ITEMS[s.id]={pi:1,zoom:3.1,name:SHOPS[s.id].name,sub:'Shop window',focus:()=>wp(1,(s.x0+s.x1)/2,1.9,3.6)};
 function focusItem(id){chef.pin=id==='rail'?4.1:null;if(/^task/.test(id)){const t=SLOTS[+id.slice(4)];chef.pin=t.x+(t.x>6.2?-1.15:1.15)}}
-async function enterItem(id){
+async function enterItem(id){if(theirs(id))return;
  if(/^task/.test(id)){const t=SLOTS[+id.slice(4)].task;return t&&ui.openTicket(t.id)} // every ticket opens in the list of the day
  const hop=mode==='shop'&&ITEMS[curShop]&&ITEMS[id].pi===ITEMS[curShop].pi&&id!==curShop;if(mode!=='town'&&!hop)return;mode='busy';const I=ITEMS[id];try{const d0=dirK;hideTip();const f=I.focus(),from=camT.clone(),z0=zoomCur;smooth=false;focusItem(id);frontTo.set(.12,I.pi===2?.5:.32,1).normalize().multiplyScalar(120);
   $('#tTitle').textContent=I.name;$('#tSub').textContent=I.sub;document.body.classList.add('initem');$('#backTop').textContent='‹ Back';
@@ -216,7 +218,7 @@ function renderPanel(id){$('#backTop').innerHTML=backLabel(id==='bank'?'Back to 
 const defOf=id=>id==='bank'?bankDef:ST.shopDefs.find(d=>d.id===id);
 const entryPlat=id=>id==='bank'?3:1;
 function entryPoint(id){if(id==='bank')return new THREE.Vector3(5-BW/2,1.4,4-BD/2).add(PLATS[3].root.position);const s=defOf(id);return new THREE.Vector3(s.x0+(s.x1-s.x0)/2-SW/2,1.4,SD*-.5+3.2).add(PLATS[1].root.position)}
-async function enterShop(id){if(mode!=='town')return;mode='busy';try{hideTip();await enterShop2(id)}catch(e){console.error(e);mode='town';smooth=true;$('#veil').style.opacity=0;setNav(nav,true)}}
+async function enterShop(id){if(mode!=='town'||visiting)return;mode='busy';try{hideTip();await enterShop2(id)}catch(e){console.error(e);mode='town';smooth=true;$('#veil').style.opacity=0;setNav(nav,true)}}
 async function enterShop2(id){
  const f=entryPoint(id);
  const from=camT.clone(),z0=zoomCur;smooth=false;
@@ -236,9 +238,9 @@ async function leaveShop(){if(mode!=='shop')return;mode='busy';if(ITEMS[curShop]
 const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let hover=null;
 const pinData=k=>ITEMS[k]?{item:k}:{shop:k},PINPLAT=k=>k==='bank'?3:SHOPS[k]?1:ITEMS[k].pi;
 const vacant=k=>/^task/.test(k||'')&&!SLOTS[+k.slice(4)].task;
-const pool=()=>picks.filter(p=>p.pi===nav&&!vacant(p.m.userData.item)).map(p=>p.m);
+const pool=()=>picks.filter(p=>p.pi===nav&&!vacant(p.m.userData.item)&&!theirs(p.m.userData.item)).map(p=>p.m);
 const canPick=()=>!arr&&mode==='town'||mode==='shop'&&!!ITEMS[curShop];
-function hitAt(e){mouse.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mouse,cam);const pl=mode==='town'?pins.filter(p=>PINPLAT(p.key)===nav&&!vacant(p.key)):[],s=ray.intersectObjects(pl.map(p=>p.sp),false)[0];if(s)return pinData(pl.find(p=>p.sp===s.object).key);const h=ray.intersectObjects(pool(),false)[0];return h&&h.object.userData}
+function hitAt(e){mouse.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mouse,cam);const pl=mode==='town'?pins.filter(p=>PINPLAT(p.key)===nav&&!vacant(p.key)&&!theirs(p.key)):[],s=ray.intersectObjects(pl.map(p=>p.sp),false)[0];if(s)return pinData(pl.find(p=>p.sp===s.object).key);const h=ray.intersectObjects(pool(),false)[0];return h&&h.object.userData}
 function hideTip(){$('#tip').style.opacity=0;canvas.style.cursor='default';hover=null}
 canvas.addEventListener('pointermove',e=>{if(e.pointerType&&e.pointerType!=='mouse')return;if(!canPick())return hideTip();const h=hitAt(e),tip=$('#tip');if(!h||h.item&&h.item===curShop)return hideTip();
  hover=h.shop||h.item||null;tip.textContent=h.shop?SHOPS[h.shop].name:h.item==='new'?'Print a new ticket':ITEMS[h.item].name;canvas.style.cursor=hover?'pointer':'default';tip.style.left=e.clientX+'px';tip.style.top=e.clientY+'px';tip.style.opacity=1});
@@ -274,7 +276,7 @@ function update(dt){T+=dt;U.uTime.value=T;if(arr)tickArrive(dt);
  else{const it=isBuilt(curShop);if(it){it.life.forEach(f=>f(T));if(it.hop>0){it.hop-=dt*1.4;it.staff.position.y=.06+Math.abs(Math.sin(it.hop*9))*.25*Math.max(0,it.hop)}}}
  for(const s of ST.spinners)s.o.rotation.y=T*s.sp;
  for(const s of [...ST.shopDefs.filter(s=>s.click),bankDef]){const on=hover===s.id,g=s.group;s.gl=(s.gl||0)+((on?1:0)-(s.gl||0))*Math.min(1,dt*12);g.position.y=s.gl*.14;if(g.userData.mat)g.userData.mat.userData.glow.value=s.gl*.07}
- for(const p of pins){p.k+=((hover===p.key?1.22:1)-p.k)*Math.min(1,dt*14);p.sp.visible=stage==='town'&&mode==='town'&&!vacant(p.key);p.sp.position.y=p.y+Math.sin(T*2.4+p.sp.position.x)*.09;const z=p.s*p.k*pinS*(arr?pop(span(1.5+p.o*.07,1.85+p.o*.07)):mode==='town'?Math.max(0,1-dirK*1.6):1);if(z<=0)p.sp.visible=false;p.sp.scale.set(z,z*1.0625,1)}
+ for(const p of pins){p.k+=((hover===p.key?1.22:1)-p.k)*Math.min(1,dt*14);p.sp.visible=stage==='town'&&mode==='town'&&!vacant(p.key)&&!theirs(p.key);p.sp.position.y=p.y+Math.sin(T*2.4+p.sp.position.x)*.09;const z=p.s*p.k*pinS*(arr?pop(span(1.5+p.o*.07,1.85+p.o*.07)):mode==='town'?Math.max(0,1-dirK*1.6):1);if(z<=0)p.sp.visible=false;p.sp.scale.set(z,z*1.0625,1)}
  for(const g of glows)g.material.opacity=.93+Math.sin(T*9)*.05*(Math.sin(T*.7)>.92?4:1);
  /* the tour turns to face what it shows, and back */
  if(mode==='town'&&(aim||dirK)){dirK+=(aim-dirK)*(calm?1:Math.min(1,dt*4.5));if(!aim&&dirK<.002)dirK=0}
@@ -308,12 +310,15 @@ function openTown(){if(stage==='town'&&!opened)return Promise.resolve();return o
  // everything heavy happens here, out of sight: closing past days, painting tickets, sending it all to the graphics card
  await Promise.race([ui.tick(),new Promise(r=>setTimeout(r,2500))]);await warm();
  stage='town';$('.ui').inert=false;arrive();if(!arr)document.body.classList.remove('hud1','hud2');update(0);renderer.render(scene,cam);renderer.getContext().finish();await nextFrame();clockT.getDelta();curtain.open();if(!arr)ui.refresh()})()}
+/* to a friend's town and home again: the clouds come over, the town changes behind them, and they move on */
+async function travel(away,change){if(mode!=='town'||stage!=='town'||arr||tour.on())return false;mode='busy';hideTip();
+ try{curtain||=makeCurtain(photograph(),calm,Q.get('way'));await curtain.close(!away);visiting=away;change();setNav(0,true);update(0);renderer.render(scene,cam);await nextFrame()}finally{curtain?.open();mode='town'}return true}
 /* draw what the arrival shows once, a platform at a time, so nothing stutters while it moves */
 async function warm(f){for(const i of [nav,(nav+1)%4]){PLATS.forEach((p,j)=>p.root.visible=j===i);camT.copy(PLATS[i].pos);update(0);renderer.render(scene,cam);await(f?f(i):nextFrame())}showPlats(true);camT.copy(PLATS[nav].pos)}
 /* ---------- the panels get the town handed over ---------- */
 const at=k=>typeof k==='string'?$(k):k;
 const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookSel,keyboard:!COARSE,setTod:i=>setTod(i),tod:()=>tod,times:TOD.map((t,i)=>[i,t.label]),bankPaint:updateBank,coinText:setCoinText,
- leave:leaveShop,here:()=>curShop,busy:()=>mode==='busy'||!!arr||greet||stage!=='town'||tour.on(),veiled:()=>stage!=='town',sky:openSky,open:openTown,welcome:()=>{if(arr)greet=true;else if(!Q.has('manual')||Q.has('intro'))tour.start(true)},opening:()=>mode==='busy'&&!!curShop,atTicket:()=>curShop==='rail'||mode==='busy',
+ leave:leaveShop,travel,here:()=>curShop,busy:()=>mode==='busy'||!!arr||greet||stage!=='town'||tour.on(),veiled:()=>stage!=='town',sky:openSky,open:openTown,welcome:()=>{if(arr)greet=true;else if(!Q.has('manual')||Q.has('intro'))tour.start(true)},opening:()=>mode==='busy'&&!!curShop,atTicket:()=>curShop==='rail'||mode==='busy',
  go:id=>{if(ITEMS[id]){if(id===curShop)return ui.render(id);if(mode==='town')setNav(ITEMS[id].pi);enterItem(id)}else enterShop(id)},
  fly:(a,b,c)=>flyBlock(at(a),at(b),c),
  cheer:s=>{chef.cheer=2.4;if(s)burst(PL.kitchen,s.x,2.9,.7,46,['#f2b632','#ffe08a','#e98a78','#fff6ee','#5fbf6c'],{up:4,s:.11})},

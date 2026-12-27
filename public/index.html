@@ -203,6 +203,12 @@ body:is(.inshop,.initem) #pals{display:none}.hud2 #pals{translate:0 220px}
 .code{text-align:center}.code b{display:block;font-size:42px;line-height:1.1;letter-spacing:2px;user-select:text;-webkit-user-select:text}.code .mini{margin:6px 0 10px;font-size:19px}#pCode{text-transform:uppercase}#pCode::placeholder{text-transform:none}
 .pot{margin-top:12px}.pot .stepbox .ic{margin:0}.part{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:3px dotted rgba(74,47,60,.22)}.part .ic{margin:0}.part>div{min-width:0}.part b{display:block;font-size:20px;line-height:1.1;overflow-wrap:anywhere}.part div span{font-size:16px;opacity:.75}.pot .row{margin-top:4px}
 @media (max-width:820px) and (orientation:portrait){body:has(#pals.spot) #tour .box{bottom:252px}}
+#guest,#home{display:none}#guest{align-items:center;max-width:calc(100% - 100px)}#guest .ic{flex:none;margin:-4px 0}#guest span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#home{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);padding:9px 20px;font-size:21px;white-space:nowrap;background:var(--gold)}#home:active{transform:translate(calc(-50% + 3px),3px);box-shadow:1px 1px 0 var(--ink)}
+body.visiting:not(.inshop) #guest{display:flex}body.visiting:not(.inshop):not(.initem) #home{display:block}body.visiting :is(.brand:not(#guest),.wbox){display:none}body.visiting :is(#acts,#gear,#ask,#pals){display:none!important}
+.pal .row.go{gap:16px;margin-top:6px}
+@media (max-width:820px) and (orientation:portrait){#home{bottom:78px;min-height:44px}body.visiting:not(.inshop):not(.initem) .title{display:block;top:58px;left:8px;padding:6px 10px;max-width:calc(100vw - 84px)}body.visiting .title h2{font-size:21px}body.visiting .title p{font-size:16px;margin:2px 0 0}}
+@media (max-height:500px) and (orientation:landscape){#home{bottom:62px;font-size:17px;padding:7px 14px}}
 @media (prefers-reduced-motion:reduce){#pals{transition:none}}
 </style>
 </head>
@@ -210,6 +216,7 @@ body:is(.inshop,.initem) #pals{display:none}.hud2 #pals{translate:0 220px}
 <canvas id="gl" aria-label="Isometric voxel township: floating platforms for the kitchen, the shop street, the long-term goals and the cash pool bank"></canvas>
 <div class="ui">
  <div class="brand chip">Township <small id="status">opening</small></div>
+ <div class="brand chip" id="guest"></div>
  <div class="wallet">
   <button class="chip" id="tod"></button>
   <div class="chip wbox" id="wCoins" title="Coins you can spend in shops"><div class="gfx" id="glass"></div><div><b id="coins">0</b><small id="coinsSub">coins</small></div></div>
@@ -218,6 +225,7 @@ body:is(.inshop,.initem) #pals{display:none}.hud2 #pals{translate:0 220px}
  <div class="title chip"><h2 id="tTitle"></h2><p id="tSub"></p></div>
  <div class="nav chip" id="nav"><i class="blk" id="blk"></i></div>
  <div id="acts"><button class="chip" id="rail" hidden></button><button class="chip" id="add">+ Add a task</button></div>
+ <button class="chip" id="home">‹ Back to my town</button>
  <button class="chip" id="pals" aria-label="Friends" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges" fill="#6b5563"><path d="M3 2h4v1h1v3H7v1H3V6H2V3h1zM1 8h8v1h1v5H0V9h1z"/><path fill="#c8624f" d="M10 4h3v1h1v3h-1v1h-3V8H9V5h1zM11 10h4v1h1v3h-5z"/></svg><small>Friends</small></button>
  <button class="chip" id="ask" aria-label="Take the tour" aria-haspopup="dialog"><b>?</b><small>Tour</small></button>
  <button class="chip" id="gear" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges" fill="#6b5563"><path fill-rule="evenodd" d="M6 1h4v2h1V2h3v3h-1v1h2v4h-2v1h1v3h-3v-1h-1v2H6v-2H5v1H2v-3h1v-1H1V6h2V5H2V2h3v1h1zM6 6v4h4V6z"/></svg><small>Settings</small></button>

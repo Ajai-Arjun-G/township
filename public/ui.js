@@ -9,7 +9,7 @@ import {PICTURES,picture,suggest} from './pictures.js';
 import {makeFriends} from './friends.js';
 export const SHOPS=R.SHOPS;
 export function makeUI(T){const {ic,SLOTS,drawTicket,drawBook,signUp,money}=T;
-let draft=null,look=null,gift=false,fresh=false,lastBuy=null,sheetOn=false,sig={};
+let guest=null,going=false,draft=null,look=null,gift=false,fresh=false,lastBuy=null,sheetOn=false,sig={};
 const W=()=>X.set?R.workday(X.set):R.iso(R.clock.now()),M=()=>R.monthOf(W()),live=()=>store.ready&&!!X.set;
 const isOff=d=>!!X.led['off_'+d],bal=()=>R.balance(X,M()),closeH=()=>R.hoursFor(X.set,W()).close,closeAt=()=>R.hourName(closeH());
 const find=id=>X.tasks[id]||(live()?R.dayTickets(X,W()).find(t=>t.id===id):null);
@@ -25,6 +25,7 @@ function refresh(){const st=$('#status'),w=W();document.body.classList.toggle('l
  if(store.state==='recovery'){T.sky();return door('newpass')}if(!store.ready){if(store.state==='nosetup')sheet('nosetup');else if(store.state==='signedout'){if(!DOORS[sheetOn]){door(known()||store.note?'signin':'signup',store.note);store.note=''}}else if(DOORS[sheetOn]&&!T.veiled())closeSheet();
   if(asking())T.sky();else if(/^(slow|lost)$/.test(store.state))T.open();return}
  been();if(!X.set){sheet('setup');T.sky();return}if(T.veiled())T.open();else uncard();
+ if(guest){const f=F.byId(guest);return f?theirTown(f):T.here()?T.leave():home(`That town is closed to you now`)}
  const list=R.dayTickets(X,w),t=R.tally(X,w),b=bal();
  if(!T.atTicket())fillRail(list);else SLOTS.forEach(s=>{if(s.task){const q=find(s.task.id);if(q)s.task=view(q)}});
  SLOTS.forEach((s,i)=>paint('slot'+i,s.task,()=>drawTicket(s)));
@@ -39,7 +40,19 @@ function refresh(){const st=$('#status'),w=W();document.body.classList.toggle('l
   street:open?'The shops are open. Tap one to look inside.':`Back shortly: the shops open once today's dishes are served, or at ${closeAt()}.`,
   garden:Object.keys(X.goals).length?'Slow dishes. Tap a plot to log progress.':'Pick a plot and start something slow.',bank:`${fmt(b.saved)} saved, ${fmt(b.friends)} to friends, ${fmt(b.left)} still open.`});
  if(!draft)rerender();if(!sheetOn)news();if(!F.loaded())F.load();else if(!sheetOn&&free())F.invited()}
-const free=()=>!fresh&&!T.busy()&&!draft;
+const free=()=>!fresh&&!T.busy()&&!draft&&!guest;
+/* a visit: the friend's platforms with what friends may know, which is how many tasks are done. The rest is blank or says it is private */
+async function visit(id){if(going||guest||!F.byId(id))return;going=true;closeSheet();const ok=await T.travel(true,()=>{guest=id;document.body.classList.add('visiting');refresh()});going=false;if(ok)$('#home').focus({preventScroll:true})}
+async function home(why){if(going||!guest)return;going=true;const ok=await T.travel(false,()=>{guest=null;document.body.classList.remove('visiting');refresh()});going=false;if(ok){if(typeof why==='string')T.toast(why);$('#pals').focus({preventScroll:true})}}
+$('#home').onclick=home;
+function theirTown(f){const n=f.week[6].n,y=f.week[5].n,name=f.name,page=k=>k?[{t:pl(k,'task')+' done',done:true}]:[];
+ $('#guest').innerHTML=`${F.sign(f)}<span>${esc(name)}'s town</span>`;SLOTS.forEach((s,i)=>{s.task=i<n?{id:'guest'+i,t:'Done',steps:[],served:true}:null;paint('slot'+i,s.task,()=>drawTicket(s))});
+ const book=[page(y),page(n)];paint('book',book,()=>drawBook(...book));for(const p in R.PLOTS)paint('g'+p,['Private',0],()=>{signUp[p]('Private',0);T.grow(p,.6)});
+ Object.assign(money,{saved:0,owed:0,pool:1,total:0});paint('money','guest',()=>{T.bankPaint();T.coinText('')});
+ T.subs({kitchen:`${n?`${pl(n,'task')} done today.`:'Nothing done yet today.'} Tap the recipe book for more.`,street:`What ${name} buys here stays private.`,garden:`What ${name} is growing stays private.`,bank:`${name}'s cash pool stays private.`});rerender()}
+function theirBook(){const f=F.byId(guest);if(!f)return;const week=f.week.reduce((s,d)=>s+d.n,0);
+ shell(ic('book'),'#f9d3dc',`${esc(f.name)}'s recipe book`,'How many tasks, never which ones',`<div class="big">${fmt(f.month.tasks)}</div><div class="sub">${f.month.tasks===1?'task':'tasks'} done in ${R.monthName(R.monthOf(f.week[6].day))}</div>${F.week(f)}
+ <div class="line"><span>Today</span><span>${fmt(f.week[6].n)}</span></div><div class="line"><span>Last seven days</span><span>${fmt(week)}</span></div><div class="line"><span>Since ${R.toDate(f.since).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</span><span>${fmt(f.all.tasks)}</span></div>`,'',`‹ Back to ${esc(f.name)}'s town`);act({})}
 function paint(k,v,fn){const s=JSON.stringify(v);if(sig[k]===s)return;sig[k]=s;fn()}
 const toDay=d=>R.dayName(d);
 const view=t=>({id:t.id,t:t.t,steps:(t.steps||[]).map(s=>!!s.d),served:!!t.servedOn,coins:R.taskCoins(t,W())});
@@ -134,7 +147,7 @@ function taskForm(){const d=draft;d.ph='A step';const guess=()=>R.gauge(d.name,d
 
 /* ---------- recipe book ---------- */
 const taskCard=t=>`<button class="card tap ${t.servedOn?'served':''}" data-a="see" data-id="${esc(t.id)}"><h4><span>${esc(t.t)}</span><em>${t.servedOn?'served ✓':'+'+R.taskCoins(t,W())}</em></h4>${t.steps.length?cells(t.steps.length,t.steps.filter(s=>s.d).length):''}${R.lateDays(t,W())&&!t.servedOn?`<div class="sub">${pl(R.lateDays(t,W()),'day')} late</div>`:''}</button>`;
-function renderBook(){if(!live())return waiting();if(look)return renderTask(look);const w=W(),l=R.dayTickets(X,w),t=R.tally(X,w),next=Object.values(X.tasks).filter(q=>!q.servedOn&&!q.hid&&q.plan>w).sort((a,b)=>a.plan<b.plan?-1:1),off=isOff(w),price=R.offPrice(X,w),n=Object.values(X.led).filter(q=>q.kind==='off'&&R.monthOf(q.day)===M()).length;
+function renderBook(){if(guest)return theirBook();if(!live())return waiting();if(look)return renderTask(look);const w=W(),l=R.dayTickets(X,w),t=R.tally(X,w),next=Object.values(X.tasks).filter(q=>!q.servedOn&&!q.hid&&q.plan>w).sort((a,b)=>a.plan<b.plan?-1:1),off=isOff(w),price=R.offPrice(X,w),n=Object.values(X.led).filter(q=>q.kind==='off'&&R.monthOf(q.day)===M()).length;
  const past=Object.values(X.days).sort((a,b)=>a.day<b.day?1:-1).slice(0,10),reps=Object.values(X.habits).filter(h=>!h.end&&!l.some(q=>q.hid===h.id));
  shell(ic('book'),'#f9d3dc','Recipe book',`${toDay(w)} · ${shut()?'starts at midnight':'closes at '+closeAt()}`,`${l.length?l.map(taskCard).join(''):empty(off?'Day off':'A blank page',off?'Anything you serve still pays.':'Add a task and it prints as a ticket on the rail.')}
  <div class="row"><button class="mini" data-a="add">+ Add a task</button>${closeBtn(l)}</div>
@@ -181,7 +194,7 @@ function feedback(kind,shop=null){if(!need())return;
    catch(e){if(!b.isConnected)return T.toast('That did not send. Try again.');b.disabled=false;b.textContent='Send';$('#tellErr').textContent=/Too many/.test(e.message)?'That is a lot for one day. Try again tomorrow.':'That did not send. Check your connection and try again.'}}})}
 $('#gear').onclick=settings;
 /* friends: the card, the invite links and the split of the friends pot are in friends.js */
-const F=makeFriends({ic,esc,fmt,pl,seg,bad,need,free,bal,toast:t=>T.toast(t),keyboard:T.keyboard,on:()=>sheetOn,card:sheet,close:closeSettings,changed:()=>{if(live())refresh()},gifts:()=>Object.values(X.led).filter(l=>l.kind==='gift'&&R.monthOf(l.day)===M())});
+const F=makeFriends({ic,esc,fmt,pl,seg,bad,need,free,bal,toast:t=>T.toast(t),keyboard:T.keyboard,on:()=>sheetOn,visit,card:sheet,close:closeSettings,changed:()=>{if(live())refresh()},gifts:()=>Object.values(X.led).filter(l=>l.kind==='gift'&&R.monthOf(l.day)===M())});
 $('#sheet').addEventListener('pointerdown',e=>{if(e.target===e.currentTarget)closeSettings()});addEventListener('keydown',e=>{if(e.key==='Escape')closeSettings()});
 
 /* ---------- goals ---------- */
@@ -293,7 +306,7 @@ async function tick(){if(live()){await close();refresh()}}
 const sync=()=>{if(live()&&!document.hidden)reload()};
 async function start(){connect(()=>{refresh();if(live())close().then(r=>r&&refresh())},()=>T.toast('That did not save. Check your connection.')).catch(e=>{console.error(e);store.state='lost';refresh()});
  setInterval(tick,30000);setInterval(sync,180000);document.addEventListener('visibilitychange',()=>document.hidden||tick());}
-return {start,refresh,openTicket,openTask,openGoal,isForm:()=>!!draft,cancel,ready:live,closeAt,tick,uncard,asking,
+return {start,refresh,openTicket,openTask,openGoal,home,isForm:()=>!!draft,cancel,ready:live,closeAt,tick,uncard,asking,
  render:id=>{look=null;current=null;if($('#items'))$('#items').scrollTop=0;
   if(id==='rail')show(renderRail);else if(id==='new')show(()=>draft?taskForm():renderBook());else if(id==='book')show(renderBook);else if(id==='jar')show(renderJar);else if(R.PLOTS[id])show(()=>renderPlot(id));else show(()=>renderShop(id))},
  closed:()=>{current=null;openId=null;look=null;draft=null;gift=false;lastBuy=null;$('#panel').classList.remove('form');refresh()}}}
