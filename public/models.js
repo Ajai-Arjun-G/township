@@ -67,9 +67,9 @@ export function person(par,x,z,ry=0,o={}){pn++;const g=unit(par,x,o.y||0,z,ry),s
  K(g,0,.32,0,.35,.35,.22,top,{tp:.94});if(o.dress)K(g,0,.2,0,.42,.16,.3,top,{tp:.8});K(g,0,.65,0,.12,.05,.12,sk);
  if(o.apron){K(g,0,.3,.115,.27,.26,.02,o.apron);K(g,0,.54,.112,.18,.1,.02,o.apron)}
  if(o.tie)K(g,0,.42,.115,.06,.22,.02,o.tie);if(o.scarf)K(g,0,.62,0,.27,.09,.25,o.scarf);
- const h=g.head=unit(g,0,.7,0);K(h,0,0,0,.3,.28,.28,sk);K(h,-.07,.11,.142,.04,.055,.01,'#3a2430');K(h,.07,.11,.142,.04,.055,.01,'#3a2430');K(h,-.1,.06,.142,.05,.03,.008,'#f0a08a');K(h,.1,.06,.142,.05,.03,.008,'#f0a08a');
+ const h=g.head=unit(g,0,.7,0);K(h,0,0,0,.3,.28,.28,sk);/* the eyes and the hat of somebody who sleeps come off */const ey=o.sleeps?g.eyes=unit(h):h,ht=o.sleeps?g.hat=unit(h):h;K(ey,-.07,.11,.142,.04,.055,.01,'#3a2430');K(ey,.07,.11,.142,.04,.055,.01,'#3a2430');K(h,-.1,.06,.142,.05,.03,.008,'#f0a08a');K(h,.1,.06,.142,.05,.03,.008,'#f0a08a');
  K(h,0,.23,-.01,.33,.09,.32,ha);K(h,0,.04,-.13,.33,.22,.07,ha);K(h,0,.2,.13,.33,.05,.04,ha);if(o.long)K(h,0,-.12,-.13,.31,.2,.08,ha);if(o.bunH)K(h,0,.3,-.08,.16,.12,.14,ha);
- if(o.hat==='chef'){K(h,0,.28,0,.32,.12,.31,'#fff');K(h,0,.4,0,.42,.17,.4,'#fff')}else if(o.hat==='cap'){K(h,0,.26,0,.34,.1,.33,o.hatC||'#e23b3b');K(h,0,.26,.2,.28,.03,.14,o.hatC||'#e23b3b')}else if(o.hat==='bowler'){K(h,0,.28,0,.42,.03,.41,'#2a2a30');K(h,0,.31,0,.29,.14,.28,'#2a2a30')}else if(o.hat==='beanie'){K(h,0,.22,0,.35,.14,.34,o.hatC||'#e0a83a');K(h,0,.36,0,.1,.09,.1,'#fff6ee')}
+ if(o.hat==='chef'){K(ht,0,.28,0,.32,.12,.31,'#fff');K(ht,0,.4,0,.42,.17,.4,'#fff')}else if(o.hat==='cap'){K(h,0,.26,0,.34,.1,.33,o.hatC||'#e23b3b');K(h,0,.26,.2,.28,.03,.14,o.hatC||'#e23b3b')}else if(o.hat==='bowler'){K(h,0,.28,0,.42,.03,.41,'#2a2a30');K(h,0,.31,0,.29,.14,.28,'#2a2a30')}else if(o.hat==='beanie'){K(h,0,.22,0,.35,.14,.34,o.hatC||'#e0a83a');K(h,0,.36,0,.1,.09,.1,'#fff6ee')}
  g.armL=unit(g,-.235,.62,0);g.armR=unit(g,.235,.62,0);for(const a of [g.armL,g.armR]){K(a,0,-.2,0,.11,.22,.14,top);K(a,0,-.31,0,.1,.12,.12,sk)}
  if(o.bag){K(g.armR,0,-.52,0,.09,.2,.24,o.bag);}if(o.hold)o.hold(g.armR);
  if(o.pack)K(g,0,.34,-.18,.26,.28,.14,o.pack);

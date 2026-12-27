@@ -171,6 +171,8 @@ export const HALO=tex(64,64,g=>{const r=g.createRadialGradient(32,32,1,32,32,32)
 export const halos=[];
 export function halo(p,x,y,z,s,c='#ffca6b',k=1){const h=new THREE.Sprite(new THREE.SpriteMaterial({map:HALO,color:c,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:0,toneMapped:false}));h.scale.set(s,s,1);h.position.set(x,y,z);if(TAG)h.userData.item=TAG;p.add(h);halos.push({h,k});return h}
 export function lamp(env,x,y,z,r,c='#ffc878',i=1){env.lamps.push({x,y,z,r,c,i})}
-export const rnd=(()=>{let s=7;return ()=>{s=(s*16807)%2147483647;return s/2147483647}})();
+let seed=7;export const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+/* build something new without changing the chance (and the layers) of everything that is built after it */
+export function aside(fn){const s=seed,n=nth;fn();seed=s;nth=n}
 export const shade=(c,k)=>'#'+new THREE.Color(c).multiplyScalar(k).getHexString();
 export const mix=(a,b,k)=>'#'+new THREE.Color(a).lerp(new THREE.Color(b),k).getHexString();

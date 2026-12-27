@@ -74,6 +74,12 @@ export function dayTickets(X,day){const isOff=d=>!!X.led['off_'+d],out=[],here=n
 export const needed=(X,day)=>dayTickets(X,day).filter(t=>t.servedOn||dueOn(t,day));
 export const shopOpen=(X,now=clock.now())=>{const d=iso(now),h=hoursFor(X.set,d),w=workday(X.set,now);if(w>d||now.getHours()<h.open||X.led['off_'+w])return true;const q=needed(X,w).filter(isDish);return q.length>0&&q.every(t=>t.servedOn)};
 
+/* is the chef off to bed? Yes once the kitchen is closed, or at night when nothing is left to serve. In the small hours the
+   chef sleeps until the kitchen opens, unless somebody is already up and serving. dark: the town's sky is set to night */
+export const NIGHT=19;
+export function chefOff(X,dark,now=clock.now()){if(shut(X.set,now))return true;const d=iso(now),h=now.getHours(),early=h<hoursFor(X.set,d).open,q=needed(X,d);
+ return early&&!q.some(t=>t.servedOn)||(dark||early||h>=NIGHT)&&q.every(t=>t.servedOn)}
+
 /* ---------- the tally of one day ---------- */
 export function streakBefore(X,day){for(let i=1;i<=62;i++){const d=addDays(day,-i);if(d<X.set.start)return 0;const r=X.days[d];if(!r){if(X.led['off_'+d])continue;return 0}if(r.off&&!r.worked)continue;return r.worked?r.streak:0}return 0}
 export function tally(X,day){const list=needed(X,day),off=!!X.led['off_'+day],served=list.filter(t=>t.servedOn===day),open=list.filter(t=>!t.servedOn),dishes=served.filter(isDish),before=streakBefore(X,day);

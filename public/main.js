@@ -10,6 +10,7 @@ import * as ST from './street.js';
 import * as PL from './places.js';
 import {makeUI,SHOPS as STOCK} from './ui.js';
 import {clock} from './rules.js';
+import {bed} from './quarters.js';
 import {makeCurtain} from './clouds.js';
 import {makeTour} from './tour.js';
 import {interior,allInteriors,isBuilt,bankUpd,glows} from './interiors.js';
@@ -74,7 +75,7 @@ for(const s of ST.shopDefs){pick(1,[s.x0,0,0,s.x1,s.h+(s.top||1.4),3.9],s.click?
 pick(3,[1,0,.4,9,5.4,4.9],{shop:'bank'});pin(PL.bankB,5,7.1,3,'bank',1.5,'bank');
 SLOTS.forEach((t,i)=>{pick(0,[t.x-.42,1.9,.3,t.x+.42,3.2,.75],{item:'task'+i});pin(PL.kitchen,t.x,3.62,.5,'ticket',.82,'task'+i)});pick(0,[1.7,1.1,.4,2.5,1.65,1.1],{item:'new'});
 pick(0,[9.9,.7,2.9,12.5,1.3,4.9],{item:'book'});pin(PL.kitchen,11.2,2.35,3.9,'book',1.15,'book');pick(0,[8.4,1.9,.3,9.7,3.0,1.2],{item:'jar'});pin(PL.kitchen,9.0,3.72,.6,'jar',.95,'jar');
-pick(2,[.3,0,.2,7.7,1.9,4.7],{item:'wine'});pick(2,[7.9,0,.2,11.9,3.5,4.6],{item:'cheese'});pick(2,[8,0,5.5,11.9,1.4,9.4],{item:'cow'});pick(2,[.3,0,5.7,6.8,1.7,9.6],{item:'kimchi'});
+pick(0,[9,3.9,-2.6,13.3,5.9,0],{item:'quarters'});pick(2,[.3,0,.2,7.7,1.9,4.7],{item:'wine'});pick(2,[7.9,0,.2,11.9,3.5,4.6],{item:'cheese'});pick(2,[8,0,5.5,11.9,1.4,9.4],{item:'cow'});pick(2,[.3,0,5.7,6.8,1.7,9.6],{item:'kimchi'});
 pin(PL.garden,3.9,2.75,2.4,'grapes',1.35,'wine');pin(PL.garden,9.85,4.5,1.8,'cheese',1.35,'cheese');pin(PL.garden,9.9,2.35,7.1,'cow',1.35,'cow');pin(PL.garden,2.7,2.65,7.2,'onggi',1.35,'kimchi');
 
 /* =====================================================================  SKY, CLOUDS, TIME OF DAY  */
@@ -133,7 +134,7 @@ const TI=[`<rect x="5" y="5" width="6" height="6"/><path d="M7 1h2v2H7zM7 13h2v2
 let todRun=0;
 function setTod(i,quick){tod=i;const a=JSON.parse(JSON.stringify(now)),b=flat(TOD[i]),el=$('#tod');el.innerHTML=`<svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges" fill="${['#f2a51f','#e8604f','#5a4f9a'][i]}">${TI[i]}</svg><small>${TOD[i].label}</small>`;el.setAttribute('aria-label',`Time of day: ${TOD[i].label}. Tap to change`);
  if(quick){Object.assign(now,b);applyTime()}else {for(const q of ['sunA','moonA'])while(b[q]<a[q]-1e-4)b[q]++;const id=++todRun;tween(2.6,k=>{if(id!==todRun)return;Object.assign(now,lerpS(a,b,eio(k)));applyTime()})}}
-$('#tod').onclick=()=>setTod((tod+1)%3);
+$('#tod').onclick=()=>{setTod((tod+1)%3);ui.refresh()};
 
 /* =====================================================================  STATE, CAMERA, UI  */
 const IZ=1.9;
@@ -184,6 +185,7 @@ const frontTo=new THREE.Vector3(.12,.32,1).normalize().multiplyScalar(120),_d=ne
 const wp=(pi,x,y,z)=>new THREE.Vector3(x-PLATS[pi].W/2,y,z-PLATS[pi].D/2).add(STEP.clone().multiplyScalar(pi));
 const ITEMS={rail:{pi:0,zoom:3.3,name:'Tickets',sub:'Everything on the rail',focus:()=>wp(0,4.55,2.2,.4)},
  book:{pi:0,zoom:4.6,name:'Recipe book',sub:'One page per day',focus:()=>wp(0,11.2,1.1,3.9)},
+ quarters:{pi:0,zoom:5,dir:[.45,.62,1],name:"Chef's quarters",sub:'Upstairs, behind the dining room',focus:()=>wp(0,10.75,4.6,-1.2)},
  new:{pi:0,zoom:5.6,name:'Ticket printer',sub:'New recipes come out here',focus:()=>wp(0,2.3,1.7,.7)},
  jar:{pi:0,zoom:4.6,name:'Coin jar',sub:'Your spendable coins',focus:()=>wp(0,9.2,2.3,.6)},
  wine:{pi:2,zoom:2.9,name:'Vineyard',sub:'Wine: ripens over months',focus:()=>wp(2,3.9,1.0,3.0)},
@@ -201,7 +203,7 @@ for(const s of ST.shopDefs)if(!s.click)ITEMS[s.id]={pi:1,zoom:3.1,name:SHOPS[s.i
 function focusItem(id){chef.pin=id==='rail'?4.1:null;if(/^task/.test(id)){const t=SLOTS[+id.slice(4)];chef.pin=t.x+(t.x>6.2?-1.15:1.15)}}
 async function enterItem(id){if(theirs(id))return;
  if(/^task/.test(id)){const t=SLOTS[+id.slice(4)].task;return t&&ui.openTicket(t.id)} // every ticket opens in the list of the day
- const hop=mode==='shop'&&ITEMS[curShop]&&ITEMS[id].pi===ITEMS[curShop].pi&&id!==curShop;if(mode!=='town'&&!hop)return;mode='busy';const I=ITEMS[id];try{const d0=dirK;hideTip();const f=I.focus(),from=camT.clone(),z0=zoomCur;smooth=false;focusItem(id);frontTo.set(.12,I.pi===2?.5:.32,1).normalize().multiplyScalar(120);
+ const hop=mode==='shop'&&ITEMS[curShop]&&ITEMS[id].pi===ITEMS[curShop].pi&&id!==curShop;if(mode!=='town'&&!hop)return;mode='busy';const I=ITEMS[id];try{const d0=dirK;hideTip();const f=I.focus(),from=camT.clone(),z0=zoomCur;smooth=false;focusItem(id);frontTo.set(...I.dir||[.12,I.pi===2?.5:.32,1]).normalize().multiplyScalar(120);
   $('#tTitle').textContent=I.name;$('#tSub').textContent=I.sub;document.body.classList.add('initem');$('#backTop').textContent='‹ Back';
   await new Promise(r=>tween(.8,k=>{const e=eio(k);camT.lerpVectors(from,f,e);zoomCur=z0+(I.zoom-z0)*e;dirK=d0+(1-d0)*e},r));
   curShop=id;document.body.classList.add('inshop');ui.render(id);$('#panel').classList.add('on');mode='shop'}catch(e){console.error(e);chef.pin=null;dirK=0;document.body.classList.remove('initem');mode='town';smooth=true;setNav(nav,true)}}
@@ -317,9 +319,11 @@ async function travel(away,change){if(mode!=='town'||stage!=='town'||arr||tour.o
 async function warm(f){for(const i of [nav,(nav+1)%4]){PLATS.forEach((p,j)=>p.root.visible=j===i);camT.copy(PLATS[i].pos);update(0);renderer.render(scene,cam);await(f?f(i):nextFrame())}showPlats(true);camT.copy(PLATS[nav].pos)}
 /* ---------- the panels get the town handed over ---------- */
 const at=k=>typeof k==='string'?$(k):k;
-const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookSel,keyboard:!COARSE,setTod:i=>setTod(i),tod:()=>tod,times:TOD.map((t,i)=>[i,t.label]),bankPaint:updateBank,coinText:setCoinText,
+const ui=makeUI({ic,SLOTS,drawTicket,drawBook,signUp,money,grow,jars,toast,hookSel,keyboard:!COARSE,setTod:i=>{setTod(i);ui.refresh()},tod:()=>tod,times:TOD.map((t,i)=>[i,t.label]),bankPaint:updateBank,coinText:setCoinText,
  leave:leaveShop,travel,here:()=>curShop,busy:()=>mode==='busy'||!!arr||greet||stage!=='town'||tour.on(),veiled:()=>stage!=='town',sky:openSky,open:openTown,welcome:()=>{if(arr)greet=true;else if(!Q.has('manual')||Q.has('intro'))tour.start(true)},opening:()=>mode==='busy'&&!!curShop,atTicket:()=>curShop==='rail'||mode==='busy',
  go:id=>{if(ITEMS[id]){if(id===curShop)return ui.render(id);if(mode==='town')setNav(ITEMS[id].pi);enterItem(id)}else enterShop(id)},
+ /* off to bed or back to work: walking when somebody is looking, at once when the town is only just opening */
+ chef:(off,now)=>{if(off!==bed.on||now)bed.go(off,now||calm||stage!=='town')},
  fly:(a,b,c)=>flyBlock(at(a),at(b),c),
  cheer:s=>{chef.cheer=2.4;if(s)burst(PL.kitchen,s.x,2.9,.7,46,['#f2b632','#ffe08a','#e98a78','#fff6ee','#5fbf6c'],{up:4,s:.11})},
  printed:i=>{burst(PL.kitchen,2.1,1.5,1.0,20,['#fff6ee','#e98a9a','#ffe08a'],{up:2.6,s:.08});if(i>=0){const m=SLOTS[i].mesh;tween(.9,k=>{m.position.y=2.4-.5*(1-eio(k));m.scale.y=Math.max(.02,eio(k))})}},

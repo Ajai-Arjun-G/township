@@ -9,7 +9,7 @@ import {PICTURES,picture,suggest} from './pictures.js';
 import {makeFriends} from './friends.js';
 export const SHOPS=R.SHOPS;
 export function makeUI(T){const {ic,SLOTS,drawTicket,drawBook,signUp,money}=T;
-let guest=null,going=false,draft=null,look=null,gift=false,fresh=false,lastBuy=null,sheetOn=false,sig={};
+let chefOf=null,guest=null,going=false,draft=null,look=null,gift=false,fresh=false,lastBuy=null,sheetOn=false,sig={};
 const W=()=>X.set?R.workday(X.set):R.iso(R.clock.now()),M=()=>R.monthOf(W()),live=()=>store.ready&&!!X.set;
 const isOff=d=>!!X.led['off_'+d],bal=()=>R.balance(X,M()),closeH=()=>R.hoursFor(X.set,W()).close,closeAt=()=>R.hourName(closeH());
 const find=id=>X.tasks[id]||(live()?R.dayTickets(X,W()).find(t=>t.id===id):null);
@@ -39,13 +39,15 @@ function refresh(){const st=$('#status'),w=W();document.body.classList.toggle('l
  T.subs({kitchen:shut()?'Closed for today. A new day starts at midnight.':!list.length?isOff(w)?'A day off. Your streak is safe.':'No tickets yet. What is cooking today?':dishes.length?`${n} of ${pl(dishes.length,'dish','dishes')} served.${t.pay?` ${t.pay} coins land at ${closeAt()}.`:''}`:`${pl(list.length,list.some(R.isDish)?'ticket':'habit')} on the rail.`,
   street:open?'The shops are open. Tap one to look inside.':`Back shortly: the shops open once today's dishes are served, or at ${closeAt()}.`,
   garden:Object.keys(X.goals).length?'Slow dishes. Tap a plot to log progress.':'Pick a plot and start something slow.',bank:`${fmt(b.saved)} saved, ${fmt(b.friends)} to friends, ${fmt(b.left)} still open.`});
+ T.chef(R.chefOff(X,T.tod()===2),chefOf!=='me');chefOf='me';
  if(!draft)rerender();if(!sheetOn)news();if(!F.loaded())F.load();else if(!sheetOn&&free())F.invited()}
 const free=()=>!fresh&&!T.busy()&&!draft&&!guest;
 /* a visit: the friend's platforms with what friends may know, which is how many tasks are done. The rest is blank or says it is private */
 async function visit(id){if(going||guest||!F.byId(id))return;going=true;closeSheet();const ok=await T.travel(true,()=>{guest=id;document.body.classList.add('visiting');refresh()});going=false;if(ok)$('#home').focus({preventScroll:true})}
 async function home(why){if(going||!guest)return;going=true;const ok=await T.travel(false,()=>{guest=null;document.body.classList.remove('visiting');refresh()});going=false;if(ok){if(typeof why==='string')T.toast(why);$('#pals').focus({preventScroll:true})}}
 $('#home').onclick=home;
-function theirTown(f){const n=f.week[6].n,y=f.week[5].n,name=f.name,page=k=>k?[{t:pl(k,'task')+' done',done:true}]:[];
+/* a friend's chef keeps ordinary hours: when their day closed is not ours to know */
+function theirTown(f){const hr=R.clock.now().getHours();T.chef(hr>=23||hr<6,chefOf!==f.id);chefOf=f.id;const n=f.week[6].n,y=f.week[5].n,name=f.name,page=k=>k?[{t:pl(k,'task')+' done',done:true}]:[];
  $('#guest').innerHTML=`${F.sign(f)}<span>${esc(name)}'s town</span>`;SLOTS.forEach((s,i)=>{s.task=i<n?{id:'guest'+i,t:'Done',steps:[],served:true}:null;paint('slot'+i,s.task,()=>drawTicket(s))});
  const book=[page(y),page(n)];paint('book',book,()=>drawBook(...book));for(const p in R.PLOTS)paint('g'+p,['Private',0],()=>{signUp[p]('Private',0);T.grow(p,.6)});
  Object.assign(money,{saved:0,owed:0,pool:1,total:0});paint('money','guest',()=>{T.bankPaint();T.coinText('')});
@@ -243,6 +245,11 @@ function treatForm(id){const d=draft;shell(ic(d.pic),SHOPS[id].col+'33','Your ow
 function giftForm(){const d=draft;shell(ic('gift'),'#f9d3dc','Treat a friend',`${fmt(bal().owed)} in the friends pot`,`<label class="f">What did you buy?<input type="text" id="fName" data-f="t" maxlength="60" value="${esc(d.t)}" placeholder="Dinner" autocomplete="off"></label>${F.whoField(d)}<label class="f">Real cost<input type="number" id="fAmt" data-f="amt" inputmode="decimal" min="1" value="${esc(d.amt)}"></label><div class="sub note">This is real money from the pool. It costs no coins.</div>`,foot('Log it'));
  F.whoPicked(d);formEvents((_,v)=>{d.fid=v;F.whoPicked(d)},()=>{},()=>{const t=d.t.trim(),a=Math.round(+d.amt*100)/100,f=F.byId(d.fid),who=f?f.name:d.who.trim();if(!t)return bad('#fName');if(F.any()&&!d.fid)return bad('#fWhoFor');if(!(a>0&&a<1e8))return bad('#fAmt');draft=null;quiet(put('led',uid(),{kind:'gift',day:W(),amt:a,t,who,...(f?{fid:f.id}:{}),at:Date.now()}));if(d.shop)T.bought(d.shop,'gift');T.toast(who?`Logged for ${who}`:'Logged');refresh()})}
 
+/* ---------- the chef's quarters ---------- */
+function renderQuarters(){if(!live())return waiting();const now=R.clock.now(),d=today(),h=now.getHours(),off=R.chefOff(X,T.tod()===2),early=h<R.hoursFor(X.set,d).open,up=R.hourName(R.hoursFor(X.set,early?d:R.addDays(d,1)).open),left=R.needed(X,W()).filter(t=>!t.servedOn).length,nap=!shut()&&!early&&h<R.NIGHT;
+ shell(ic('cloche'),'#dfe4f7',"Chef's quarters",!off?'Nobody in, the chef is downstairs':nap?'Having a nap':`Asleep until ${up}`,off?empty(shut()?'The kitchen is closed':early&&left?'Too early to cook':'Everything is served',shut()?'Good night. A new day starts at midnight.':early&&left?`Serve a ticket before ${up} and the chef gets up to help.`:'A new ticket for today gets the chef out of bed.')
+  :empty(left?`${pl(left,'ticket')} to go`:'All served',"At night, once today's tickets are served or you close the day, the chef comes up here to sleep."));act({})}
+
 /* ---------- coin jar ---------- */
 function renderJar(){if(!live())return waiting();const b=bal(),t=R.tally(X,W()),mo=X.months[M()],log=Object.values(X.led).filter(l=>['buy','goal','off','save'].includes(l.kind)&&l.amt).sort((a,q)=>q.at-a.at).slice(0,12),rate=R.saveRate(mo.run);
  shell(ic('jar'),'#fdeeb8','Coin jar',b.wallet<0?'You are in debt':`${fmt(b.wallet)} coins to spend`,`<div class="card"><h4><span>In the jar</span><em class="${b.wallet<0?'debt':''}">${fmt(b.wallet)}</em></h4><div class="sub">${b.wallet<0?'New coins pay this back first. It costs 3% on the 1st.':t.pay?`${t.pay} more land tonight at ${closeAt()}.`:shut()?'Today is closed and its coins are in.':'Serve a dish and its coins land at closing time.'} You get ${R.ALLOW} coins on the 1st of each month.</div></div>
@@ -308,5 +315,5 @@ async function start(){connect(()=>{refresh();if(live())close().then(r=>r&&refre
  setInterval(tick,30000);setInterval(sync,180000);document.addEventListener('visibilitychange',()=>document.hidden||tick());}
 return {start,refresh,openTicket,openTask,openGoal,home,isForm:()=>!!draft,cancel,ready:live,closeAt,tick,uncard,asking,
  render:id=>{look=null;current=null;if($('#items'))$('#items').scrollTop=0;
-  if(id==='rail')show(renderRail);else if(id==='new')show(()=>draft?taskForm():renderBook());else if(id==='book')show(renderBook);else if(id==='jar')show(renderJar);else if(R.PLOTS[id])show(()=>renderPlot(id));else show(()=>renderShop(id))},
+  if(id==='rail')show(renderRail);else if(id==='new')show(()=>draft?taskForm():renderBook());else if(id==='book')show(renderBook);else if(id==='jar')show(renderJar);else if(id==='quarters')show(renderQuarters);else if(R.PLOTS[id])show(()=>renderPlot(id));else show(()=>renderShop(id))},
  closed:()=>{current=null;openId=null;look=null;draft=null;gift=false;lastBuy=null;$('#panel').classList.remove('form');refresh()}}}

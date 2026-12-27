@@ -50,3 +50,9 @@ console.log('closing early ok')
  // a ticket made by the older version, named after its day, is not doubled
  const z=X();z.habits={k:{...x.habits.k,last:null}};z.tasks={h_k_old:{id:'h_k_old',hid:'k',t:'Clean the oven',size:'big',steps:[],plan:d,repeat:'weekly'}};assert.deepEqual(R.dayTickets(z,'2026-12-25').map(q=>q.id),['h_k_old'])}
 console.log('weekly ok')
+/* when the chef sleeps */
+{const D='2026-12-22',at=h=>new Date(2026,11,22,h,30),mk=(tasks,thru='2026-12-21')=>({set:{start:'2026-12-01',thru,pool:3000,hours:[{from:'2026-12-01',open:6,close:23}]},tasks,habits:{},led:{},days:{},months:{}}),t=(id,on)=>({id,t:id,size:'small',steps:[],plan:D,first:D,made:1,...(on?{servedOn:D}:{})}),off=(X,h,dark=false)=>R.chefOff(X,dark,at(h));
+const open=mk({a:t('a',true),b:t('b')}),done=mk({a:t('a',true)}),fresh=mk({b:t('b')});
+assert.deepEqual([off(open,20),off(open,14),off(done,14),off(done,20),off(done,14,true),off(open,14,true)],[false,false,false,true,true,false],'at night, once everything is served');
+assert.deepEqual([off(fresh,2),off(open,2),off(done,2),off(fresh,7)],[true,false,true,false],'in the small hours the chef sleeps unless somebody serves');
+assert.deepEqual([off(open,23),off(mk({b:t('b')},D),15)],[true,true],'closed is closed, by the clock or by hand')}

@@ -2,6 +2,7 @@
 import * as THREE from './lib/three.module.js';
 import {B,K,C,S,unit,group,tag,tex,panel,halo,lamp,makeEnv,bake,rnd,shade,mix} from './kit.js';
 import {build,person,walk,cow,dog,sitCat,cat,duck} from './models.js';
+import {buildQuarters,frontDoor,tickBed,bed} from './quarters.js';
 import {island,signTex,fit,smoke,emit,tree,bush,flowers,plantPot,bench,FONT} from './props.js';
 
 export const KW=14,KD=8.5,GW=12,GD=10,BW=10,BD=9;
@@ -56,7 +57,7 @@ export function buildKitchen(){const g=kitchen,W1='#b4cfa9',CAB='#4f7f8c';
  K(g,4.6,1.17,1.12,.52,.09,.52,'#2f333a');K(g,4.6,1.2,1.6,.07,.05,.44,'#8a5a3a');K(g,4.6,1.25,1.12,.34,.03,.3,'#fffaf0');K(g,4.62,1.28,1.12,.13,.05,.13,'#ffc93c');
  // copper hood
  for(let i=0;i<4;i++)B(g,3.42+i*.1,2.2+i*.13,.3,1.66-i*.2,.14,1.05-i*.14,'#c9794f',{k:'metal'});B(g,3.92,2.72,.3,.66,.98,.5,'#c9794f',{k:'metal'});B(g,3.4,2.17,.3,1.7,.06,1.09,'#f0b27a',{k:'metal'});K(g,4.25,2.14,.8,.7,.03,.3,'#ffe9b0',{e:1.7,ch:0});lamp(envK,4.25,1.95,.95,2.2,'#ffc878',1);
- smoke(g,3.95,1.75,.72,7,.2,.8);
+ const steam=group(g);smoke(steam,3.95,1.75,.72,7,.2,.8);
  // sink under the window ledge
  B(g,5.55,1.09,.5,1.05,.05,.72,'#cfd6dc',{k:'metal'});B(g,5.64,1.12,.6,.87,.03,.52,'#7ec2dc',{k:'water',ch:0});K(g,6.08,1.12,.44,.08,.42,.08,'#e0a35c',{k:'metal'});B(g,6.04,1.5,.44,.08,.07,.34,'#e0a35c',{k:'metal'});
  K(g,7.2,1.12,.8,.62,.05,.5,'#c98a55',{k:'straw'});for(const [x,z,c] of [[7.05,.7,'#e23b3b'],[7.3,.72,'#f2a13b'],[7.15,.92,'#e23b3b'],[7.36,.94,'#8fbf4f'],[7.2,.8,'#f2c14e']])K(g,x,1.17+(c==='#f2c14e'?.14:0),z,.18,.17,.18,c,{k:'food'});
@@ -85,7 +86,7 @@ export function buildKitchen(){const g=kitchen,W1='#b4cfa9',CAB='#4f7f8c';
  // ---- dining room
  B(g,9.85,1.35,.3,2.3,1.75,.09,'#fff8ee');for(const x of [9.97,11.05]){B(g,x,1.47,.36,.98,1.5,.04,'#a9d9ea',{k:'glass',ch:0,e:.12})}B(g,9.97,2.18,.4,2.06,.06,.03,'#fff8ee',{ch:0});B(g,9.75,1.27,.3,2.5,.09,.28,'#fff8ee');
  for(const s of [0,1]){for(let i=0;i<3;i++)B(g,s?11.95+i*.14:9.62+i*.14,1.2,.42,.13,2.0,.09+((i+s)%2)*.05,i%2?'#e98a78':'#f09c8a',{k:'cloth',ch:0})}B(g,9.5,3.18,.4,3.0,.07,.07,'#8a5a3a');plantPot(g,10.5,.5,.32,1.36);plantPot(g,11.6,.5,.28,1.36,'#4f84a1');
- B(g,12.58,.07,.3,1.14,2.4,.1,'#fff3df');B(g,12.68,.07,.36,.94,2.28,.07,'#c9604c',{k:'board'});B(g,12.8,1.35,.42,.7,.75,.02,'#ffe3a8',{k:'glass',e:1.4,ch:0});B(g,13.13,1.35,.43,.04,.75,.03,'#c9604c',{ch:0});K(g,13.48,1.1,.48,.08,.08,.08,'#f2c14e',{k:'metal'});B(g,12.6,.07,.55,1.1,.03,.55,'#8a6446',{k:'straw',ch:0});panel(g,signTex('OPEN','#fff6ee','#c9604c',{w:192,h:84}),.5,.22,13.15,1.95,.46);
+ B(g,12.58,.07,.3,1.14,2.4,.1,'#fff3df');frontDoor(g);B(g,12.6,.07,.55,1.1,.03,.55,'#8a6446',{k:'straw',ch:0});
  tag('jar',()=>{B(g,8.38,2.0,.3,1.24,.09,.62,'#c98a55',{k:'plankx'});for(const x of [8.5,9.4])B(g,x,1.8,.3,.08,.2,.4,'#8a5a3a');build('jar',g,9.0,2.09,.62,.72)});
  // clock and pictures on the partition, facing the table
  K(g,8.33,2.3,1.35,.07,.84,.84,'#8a5a3a');K(g,8.37,2.36,1.35,.04,.72,.72,'#fffaf0');for(const [y,z] of [[2.99,0],[2.41,0],[2.7,.29],[2.7,-.29]])K(g,8.4,y-.01,1.35+z,.012,.06,.06,'#4a2f3c',{ch:0});
@@ -109,12 +110,14 @@ export function buildKitchen(){const g=kitchen,W1='#b4cfa9',CAB='#4f7f8c';
  K(g,1.0,.07,6.6,.8,.5,.8,'#c98a55',{k:'straw'});for(const [x,z,c] of [[.85,6.45,'#f28a3b'],[1.1,6.5,'#7cc552'],[.9,6.75,'#e23b3b'],[1.15,6.75,'#e3c15a']])K(g,x,.5,z,.26,.24,.26,c,{k:'food'});
  B(g,.45,.07,2.4,.7,.95,1.1,'#fff6ee');B(g,1.12,.2,2.55,.04,.6,.8,'#a9d3e2',{k:'glass',ch:0});B(g,.4,1.02,2.35,.8,.07,1.2,'#c98a55',{k:'plankz'});K(g,.8,1.09,2.95,.5,.36,.44,'#d9c3a0');K(g,.8,1.45,2.95,.42,.14,.36,'#e3a04a',{k:'plain'});
  lamp(envK,11.2,2.6,3.9,3.4,'#ffbe6a',.75);
- chef.g=person(g,4.2,2.15,Math.PI,{hat:'chef',apron:'#fff7ee',top:'#fff6ee',scarf:'#e23b3b',y:.07,s:1.28});
+ chef.g=person(g,4.2,2.15,Math.PI,{hat:'chef',apron:'#fff7ee',top:'#fff6ee',scarf:'#e23b3b',y:.07,s:1.28,sleeps:true});
+ buildQuarters(g,envK,chef.g);
  bake(g,envK,{cell:.17});
  let sx=4.2,face=Math.PI;life.push((T,dt)=>{const c=chef.g,cy=T%17;let tx,tf;if(cy<8){tx=4.15;tf=Math.PI}else if(cy<9.4){tx=2.15;tf=-Math.PI/2}else if(cy<11.5){tx=2.15;tf=Math.PI}else if(cy<13.4){tx=5.95;tf=Math.PI/2}else if(cy<15.7){tx=5.95;tf=Math.PI}else{tx=4.15;tf=-Math.PI/2}
-  if(chef.pin!=null){tx=chef.pin;tf=0}const d=tx-sx,mv=Math.abs(d)>.03;if(mv)sx+=Math.sign(d)*Math.min(Math.abs(d),dt*1.5);if(mv)tf=d>0?Math.PI/2:-Math.PI/2;let a=tf-face;a=Math.atan2(Math.sin(a),Math.cos(a));face+=a*Math.min(1,dt*9);c.position.set(sx,.07,2.15);c.rotation.y=face;
+  if(chef.pin!=null){tx=chef.pin;tf=0}/* off to bed: a cheer first, then around the counter and out */if(bed.on&&!bed.out()&&!(chef.cheer>0)){tx=6.4;tf=0}const away=!(chef.cheer>0&&!bed.out())&&tickBed(chef.g,sx,T,dt);steam.visible=!away;for(const f of flames)f.visible=!away;if(away){sx=6.4;face=Math.PI;chef.cheer=0}else{
+  const d=tx-sx,mv=Math.abs(d)>.03;if(mv)sx+=Math.sign(d)*Math.min(Math.abs(d),dt*1.5);if(mv)tf=d>0?Math.PI/2:-Math.PI/2;let a=tf-face;a=Math.atan2(Math.sin(a),Math.cos(a));face+=a*Math.min(1,dt*9);c.position.set(sx,.07,2.15);c.rotation.y=face;
   if(chef.cheer>0){chef.cheer-=dt;c.position.y=.07+Math.abs(Math.sin(T*9))*.32;c.rotation.y=Math.sin(T*3)*.3;c.armL.rotation.x=c.armR.rotation.x=-2.9;c.legL.rotation.x=c.legR.rotation.x=0}
-  else if(mv){walk(c,T,1.2);c.position.y+=.07}else{c.legL.rotation.x=c.legR.rotation.x=0;c.armR.rotation.x=-1.35+Math.sin(T*6)*.22;c.armR.rotation.z=Math.cos(T*6)*.25;c.armL.rotation.x=-.9;c.head.rotation.x=.12}
+  else if(mv){walk(c,T,1.2);c.position.y+=.07}else{c.legL.rotation.x=c.legR.rotation.x=0;c.armR.rotation.x=-1.35+Math.sin(T*6)*.22;c.armR.rotation.z=Math.cos(T*6)*.25;c.armL.rotation.x=-.9;c.head.rotation.x=.12}}
   flames.forEach(f=>f.scale.y=.8+.5*Math.abs(Math.sin(T*13)));kcat.tail.rotation.y=Math.sin(T*1.7)*.5;kcat.scale.y=1+Math.sin(T*1.9)*.03;
   const n=new Date(),m=n.getMinutes(),h=n.getHours()%12+m/60;handM.rotation.x=m/60*Math.PI*2*-1*-1;handH.rotation.x=h/12*Math.PI*2})}
 
