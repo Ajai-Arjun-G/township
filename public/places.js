@@ -28,7 +28,10 @@ export function drawBook(...lists){if(!pages.length)return;lists.forEach((l,r)=>
  c.fillStyle='rgba(74,47,60,.55)';c.font=`500 30px ${FONT}`;if(more)c.fillText(`and ${more} more`,52,108+4*46);if(!l.length)c.fillText(r?'Nothing yet':'A blank page',20,108);t.needsUpdate=true})}
 
 /* =====================================================================  KITCHEN  */
-export const chef={g:null,cheer:0};const flames=[];let handH,handM,kcat;
+export const chef={g:null,cheer:0};
+/* the chef of a friend's town wears a blue coat under the same apron */
+const COAT=[[255,246,238],[74,134,204]].map(c=>{const k=new THREE.Color().setRGB(...c.map(v=>v/255),THREE.SRGBColorSpace);return [k.r,k.g,k.b].map(v=>Math.round(v*255))});
+export function dressChef(away){const from=COAT[+!away],to=COAT[+away];chef.g.traverse(o=>{const a=o.geometry?.attributes.aC;if(!a)return;const c=a.array;for(let i=0;i<c.length;i+=4)if(from.every((v,k)=>c[i+k]===v))for(let k=0;k<3;k++)c[i+k]=to[k];a.needsUpdate=true})}const flames=[];let handH,handM,kcat;
 function cabinet(g,x,w,y,h,z,c,n){B(g,x,y,.3,w,h,z-.3,shade(c,.9),{ch:0});for(let i=0;i<n;i++){const cw=w/n;B(g,x+i*cw+.03,y+.05,z,cw-.06,h-.1,.05,c);B(g,x+i*cw+.12,y+.15,z+.045,cw-.24,h-.3,.02,shade(c,.93),{ch:0});K(g,x+i*cw+(i%2?.12:cw-.12),y+h*.55,z+.08,.05,.16,.05,'#e6c06a',{k:'metal'})}}
 export function buildKitchen(){const g=kitchen,W1='#b4cfa9',CAB='#4f7f8c';
  island(g,KW,KD,{side:'#b89268',deep:3.9});
@@ -106,7 +109,7 @@ export function buildKitchen(){const g=kitchen,W1='#b4cfa9',CAB='#4f7f8c';
  K(g,1.0,.07,6.6,.8,.5,.8,'#c98a55',{k:'straw'});for(const [x,z,c] of [[.85,6.45,'#f28a3b'],[1.1,6.5,'#7cc552'],[.9,6.75,'#e23b3b'],[1.15,6.75,'#e3c15a']])K(g,x,.5,z,.26,.24,.26,c);
  B(g,.45,.07,2.4,.7,.95,1.1,'#fff6ee');B(g,1.12,.2,2.55,.04,.6,.8,'#a9d3e2',{k:'glass',ch:0});B(g,.4,1.02,2.35,.8,.07,1.2,'#c98a55',{k:'plankz'});K(g,.8,1.09,2.95,.5,.36,.44,'#d9c3a0');K(g,.8,1.45,2.95,.42,.14,.36,'#e3a04a',{k:'plain'});
  lamp(envK,11.2,2.6,3.9,3.4,'#ffbe6a',.75);
- chef.g=person(g,4.2,2.15,Math.PI,{hat:'chef',apron:'#fff6ee',top:'#fff6ee',scarf:'#e23b3b',y:.07,s:1.28});
+ chef.g=person(g,4.2,2.15,Math.PI,{hat:'chef',apron:'#fff7ee',top:'#fff6ee',scarf:'#e23b3b',y:.07,s:1.28});
  bake(g,envK,{cell:.17});
  let sx=4.2,face=Math.PI;life.push((T,dt)=>{const c=chef.g,cy=T%17;let tx,tf;if(cy<8){tx=4.15;tf=Math.PI}else if(cy<9.4){tx=2.15;tf=-Math.PI/2}else if(cy<11.5){tx=2.15;tf=Math.PI}else if(cy<13.4){tx=5.95;tf=Math.PI/2}else if(cy<15.7){tx=5.95;tf=Math.PI}else{tx=4.15;tf=-Math.PI/2}
   if(chef.pin!=null){tx=chef.pin;tf=0}const d=tx-sx,mv=Math.abs(d)>.03;if(mv)sx+=Math.sign(d)*Math.min(Math.abs(d),dt*1.5);if(mv)tf=d>0?Math.PI/2:-Math.PI/2;let a=tf-face;a=Math.atan2(Math.sin(a),Math.cos(a));face+=a*Math.min(1,dt*9);c.position.set(sx,.07,2.15);c.rotation.y=face;

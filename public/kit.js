@@ -6,7 +6,12 @@
 import * as THREE from './lib/three.module.js';
 
 export const KIND={plain:0,grass:1,brick:2,plankx:3,plankz:4,board:5,stone:6,asphalt:7,leaf:8,plaster:9,tile:10,pave:11,slate:12,dirt:13,soil:14,water:15,metal:16,glass:17,straw:18,cloth:19,marble:20,cloud:21};
-export const U={uNight:{value:0},uTime:{value:0}};
+/* uAway: 1 in a friend's town, where everything red is blue */
+export const U={uAway:{value:0},uNight:{value:0},uTime:{value:0}};
+/* reds, corals and pinks turn blue there; wood, skin and whatever glows (signals, flames) keep their colour */
+const AWAY=`uniform float uAway;
+vec3 away(vec3 c){if(uAway<.5)return c;float lo=min(c.g,c.b),d=max(c.r-lo,1e-4),w=smoothstep(.27,.22,(c.g-lo)/d)*smoothstep(.5,.35,(c.b-lo)/d)*smoothstep(.22,.42,d/max(c.r,1e-4))*step(max(c.g,c.b),c.r);return mix(c,vec3(lo*.9,lo+d*.32,c.r*.92),w);}
+`;
 
 /* ---------- geometry: chamfered box, optionally tapered towards the top ---------- */
 const gcache=new Map();
@@ -83,10 +88,11 @@ gl_Position.z+=projectionMatrix[2][2]*aZ*6e-5;`);
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
 precision highp sampler3D;varying vec4 vKC;varying vec4 vKM;varying vec3 vKP;varying vec3 vKL;varying vec3 vKN;varying vec3 vKW;
 uniform sampler3D uVol;uniform vec3 uVolO;uniform vec3 uVolS;uniform float uCell;uniform float uVolOn;uniform float uNight;uniform float uTime;uniform float uGlow;uniform float uAo;
-${PATTERN}`)
+${AWAY}${PATTERN}`)
   .replace('#include <color_fragment>',`
  float kRough=vKM.y;int kk=int(vKM.x*255.+.5);float ke=vKM.w*2.;
  {float fw=length(fwidth(vKP));float kf=clamp(1.35-fw*7.,0.,1.);float r2=kRough;vec3 pc=pat(vKC.rgb,kk,vKP,normalize(vKN),r2);kRough=mix(kRough,r2,kf);diffuseColor=vec4(mix(vKC.rgb,pc,kf),vKC.a);}
+ if(ke<.3)diffuseColor.rgb=away(diffuseColor.rgb);
  if(kk==21)diffuseColor.rgb*=1.-.45*uNight;if(kk==17&&ke>1.02)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.72,.34),uNight*.85);`)
   .replace('#include <roughnessmap_fragment>','float roughnessFactor=kRough;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vKM.z;')
   .replace('#include <emissivemap_fragment>',`totalEmissiveRadiance=diffuseColor.rgb*(ke>1.02?(ke-1.)*(uNight*1.25+.04):kk==21?ke*(1.-uNight):ke)+vec3(1.,.86,.55)*uGlow;`)
@@ -152,7 +158,7 @@ export function syncEnv(env){if(env.root){env.root.updateWorldMatrix(true,false)
 export const panels=[];
 export function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
 export function panel(p,t,w,h,x,y,z,ry=0,o={}){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,toneMapped:false,opacity:o.op??1,depthWrite:!o.glow}));
- m.position.set(x,y,z);m.rotation.y=ry;if(o.rx)m.rotation.x=o.rx;if(TAG)m.userData.item=TAG;p.add(m);if(!o.glow)panels.push(m);return m}
+ m.position.set(x,y,z);m.rotation.y=ry;if(o.rx)m.rotation.x=o.rx;if(TAG)m.userData.item=TAG;p.add(m);if(!o.glow){panels.push(m);m.material.onBeforeCompile=q=>{q.uniforms.uAway=U.uAway;q.fragmentShader=q.fragmentShader.replace('#include <common>','#include <common>\n'+AWAY).replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=away(diffuseColor.rgb);')};m.material.customProgramCacheKey=()=>'panel'}return m}
 export const HALO=tex(64,64,g=>{const r=g.createRadialGradient(32,32,1,32,32,32);r.addColorStop(0,'rgba(255,255,255,.75)');r.addColorStop(.35,'rgba(255,255,255,.22)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64)});
 export const halos=[];
 export function halo(p,x,y,z,s,c='#ffca6b',k=1){const h=new THREE.Sprite(new THREE.SpriteMaterial({map:HALO,color:c,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:0,toneMapped:false}));h.scale.set(s,s,1);h.position.set(x,y,z);if(TAG)h.userData.item=TAG;p.add(h);halos.push({h,k});return h}

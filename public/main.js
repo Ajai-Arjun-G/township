@@ -312,7 +312,7 @@ function openTown(){if(stage==='town'&&!opened)return Promise.resolve();return o
  stage='town';$('.ui').inert=false;arrive();if(!arr)document.body.classList.remove('hud1','hud2');update(0);renderer.render(scene,cam);renderer.getContext().finish();await nextFrame();clockT.getDelta();curtain.open();if(!arr)ui.refresh()})()}
 /* to a friend's town and home again: the clouds come over, the town changes behind them, and they move on */
 async function travel(away,change){if(mode!=='town'||stage!=='town'||arr||tour.on())return false;mode='busy';hideTip();
- try{curtain||=makeCurtain(photograph(),calm,Q.get('way'));await curtain.close(!away);visiting=away;change();setNav(0,true);update(0);renderer.render(scene,cam);await nextFrame()}finally{curtain?.open();mode='town'}return true}
+ try{curtain||=makeCurtain(photograph(),calm,Q.get('way'));await curtain.close(!away);visiting=away;U.uAway.value=+away;PL.dressChef(away);change();setNav(0,true);update(0);renderer.render(scene,cam);await nextFrame()}finally{curtain?.open();mode='town'}return true}
 /* draw what the arrival shows once, a platform at a time, so nothing stutters while it moves */
 async function warm(f){for(const i of [nav,(nav+1)%4]){PLATS.forEach((p,j)=>p.root.visible=j===i);camT.copy(PLATS[i].pos);update(0);renderer.render(scene,cam);await(f?f(i):nextFrame())}showPlats(true);camT.copy(PLATS[nav].pos)}
 /* ---------- the panels get the town handed over ---------- */
