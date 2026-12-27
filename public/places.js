@@ -30,7 +30,7 @@ export function drawBook(...lists){if(!pages.length)return;lists.forEach((l,r)=>
 /* =====================================================================  KITCHEN  */
 export const chef={g:null,cheer:0};
 /* the chef of a friend's town wears a blue coat under the same apron */
-const COAT=[[255,246,238],[74,134,204]].map(c=>{const k=new THREE.Color().setRGB(...c.map(v=>v/255),THREE.SRGBColorSpace);return [k.r,k.g,k.b].map(v=>Math.round(v*255))});
+const COAT=[[255,246,238],[74,120,181]].map(c=>{const k=new THREE.Color().setRGB(...c.map(v=>v/255),THREE.SRGBColorSpace);return [k.r,k.g,k.b].map(v=>Math.round(v*255))});
 export function dressChef(away){const from=COAT[+!away],to=COAT[+away];chef.g.traverse(o=>{const a=o.geometry?.attributes.aC;if(!a)return;const c=a.array;for(let i=0;i<c.length;i+=4)if(from.every((v,k)=>c[i+k]===v))for(let k=0;k<3;k++)c[i+k]=to[k];a.needsUpdate=true})}const flames=[];let handH,handM,kcat;
 function cabinet(g,x,w,y,h,z,c,n){B(g,x,y,.3,w,h,z-.3,shade(c,.9),{ch:0});for(let i=0;i<n;i++){const cw=w/n;B(g,x+i*cw+.03,y+.05,z,cw-.06,h-.1,.05,c);B(g,x+i*cw+.12,y+.15,z+.045,cw-.24,h-.3,.02,shade(c,.93),{ch:0});K(g,x+i*cw+(i%2?.12:cw-.12),y+h*.55,z+.08,.05,.16,.05,'#e6c06a',{k:'metal'})}}
 export function buildKitchen(){const g=kitchen,W1='#b4cfa9',CAB='#4f7f8c';
@@ -59,7 +59,7 @@ export function buildKitchen(){const g=kitchen,W1='#b4cfa9',CAB='#4f7f8c';
  smoke(g,3.95,1.75,.72,7,.2,.8);
  // sink under the window ledge
  B(g,5.55,1.09,.5,1.05,.05,.72,'#cfd6dc',{k:'metal'});B(g,5.64,1.12,.6,.87,.03,.52,'#7ec2dc',{k:'water',ch:0});K(g,6.08,1.12,.44,.08,.42,.08,'#e0a35c',{k:'metal'});B(g,6.04,1.5,.44,.08,.07,.34,'#e0a35c',{k:'metal'});
- K(g,7.2,1.12,.8,.62,.05,.5,'#c98a55',{k:'straw'});for(const [x,z,c] of [[7.05,.7,'#e23b3b'],[7.3,.72,'#f2a13b'],[7.15,.92,'#e23b3b'],[7.36,.94,'#8fbf4f'],[7.2,.8,'#f2c14e']])K(g,x,1.17+(c==='#f2c14e'?.14:0),z,.18,.17,.18,c);
+ K(g,7.2,1.12,.8,.62,.05,.5,'#c98a55',{k:'straw'});for(const [x,z,c] of [[7.05,.7,'#e23b3b'],[7.3,.72,'#f2a13b'],[7.15,.92,'#e23b3b'],[7.36,.94,'#8fbf4f'],[7.2,.8,'#f2c14e']])K(g,x,1.17+(c==='#f2c14e'?.14:0),z,.18,.17,.18,c,{k:'food'});
  // ticket printer
  tag('new',()=>{B(g,1.75,1.12,.45,.72,.46,.58,'#e98a9a');B(g,1.83,1.52,.5,.56,.08,.4,'#f7b2bd');B(g,1.9,1.3,1.03,.42,.05,.02,'#3a2a30',{ch:0});K(g,2.35,1.44,1.04,.07,.07,.03,'#7be08f',{e:1});B(g,1.95,1.1,1.05,.32,.2,.02,'#fffaf0',{rx:.35,nv:true})});
  // upper shelf with plates over the sink side is taken by the rail; rails and tickets
@@ -68,7 +68,7 @@ export function buildKitchen(){const g=kitchen,W1='#b4cfa9',CAB='#4f7f8c';
  // island bench with prep food and two pendants on a wall arm
  cabinet(g,2.6,2.8,.07,.88,0,'#e0ad62',1);B(g,2.6,.07,4.0,2.8,.88,1.45,'#e3b065',{k:'board',ch:0});B(g,2.6,.2,5.45,2.8,.06,.05,'#c98a55');B(g,2.46,.95,3.88,3.08,.12,1.72,'#fff1da',{k:'marble'});
  K(g,3.3,1.07,4.7,1.0,.06,.66,'#b9783f',{k:'plankx'});for(let i=0;i<5;i++)K(g,3.0+i*.12,1.13,4.62,.09,.2-i*.012,.2,'#f28a3b');K(g,3.62,1.13,4.86,.2,.12,.2,'#7cc552');B(g,3.1,1.13,4.88,.42,.03,.07,'#dfe6ea',{k:'metal'});B(g,3.5,1.13,4.88,.2,.05,.07,'#3a2a30');
- build('cabbage',g,4.25,1.07,4.35,.42);for(const [x,z] of [[4.6,4.8],[4.8,4.65],[4.75,4.92]])K(g,x,1.07,z,.2,.18,.2,'#e23b3b');K(g,5.1,1.07,4.3,.32,.3,.32,'#6fa8c8',{tp:1.15});for(let i=0;i<4;i++)K(g,5.04+(i%2)*.12,1.3,4.24+((i/2)|0)*.12,.05,.34+i*.04,.05,['#c98a55','#8a5a3a','#e9eef0','#c98a55'][i]);
+ build('cabbage',g,4.25,1.07,4.35,.42);for(const [x,z] of [[4.6,4.8],[4.8,4.65],[4.75,4.92]])K(g,x,1.07,z,.2,.18,.2,'#e23b3b',{k:'food'});K(g,5.1,1.07,4.3,.32,.3,.32,'#6fa8c8',{tp:1.15});for(let i=0;i<4;i++)K(g,5.04+(i%2)*.12,1.3,4.24+((i/2)|0)*.12,.05,.34+i*.04,.05,['#c98a55','#8a5a3a','#e9eef0','#c98a55'][i]);
  for(const x of [3.1,4.0,4.9]){K(g,x,.07,6.0,.4,.05,.4,'#8a5a3a');K(g,x,.12,6.0,.1,.5,.1,'#8a5a3a');K(g,x,.62,6.0,.44,.1,.44,'#e98a78')}
  // shelves on the left wall
  for(const y of [1.95,2.6]){B(g,.3,y,2.7,.5,.08,2.6,'#c98a55',{k:'plankz'});for(const z of [2.9,5.0])B(g,.3,y-.2,z,.36,.2,.07,'#8a5a3a')}
@@ -106,7 +106,7 @@ export function buildKitchen(){const g=kitchen,W1='#b4cfa9',CAB='#4f7f8c';
  plantPot(g,13.3,7.6,1.1,.07);plantPot(g,.85,8.0,.95,.07,'#4f84a1');
  B(g,8.38,.07,4.3,.45,.95,2.1,'#b9783f',{k:'board'});for(const y of [.17,.6])B(g,8.8,y,4.4,.04,.34,1.9,'#6d4327',{ch:0});for(let i=0;i<14;i++)for(const y of [.17,.6])B(g,8.74,y,4.44+i*.13,.12,.24+((i*5+y*10)%4)*.025,.1,['#e8604f','#f2c14e','#4f84a1','#fff3e2','#7fae8a'][(i*3+(y>.5?1:0))%5],{ch:0});
  kcat=cat(g,12.3,.1,6.9,-2.4);
- K(g,1.0,.07,6.6,.8,.5,.8,'#c98a55',{k:'straw'});for(const [x,z,c] of [[.85,6.45,'#f28a3b'],[1.1,6.5,'#7cc552'],[.9,6.75,'#e23b3b'],[1.15,6.75,'#e3c15a']])K(g,x,.5,z,.26,.24,.26,c);
+ K(g,1.0,.07,6.6,.8,.5,.8,'#c98a55',{k:'straw'});for(const [x,z,c] of [[.85,6.45,'#f28a3b'],[1.1,6.5,'#7cc552'],[.9,6.75,'#e23b3b'],[1.15,6.75,'#e3c15a']])K(g,x,.5,z,.26,.24,.26,c,{k:'food'});
  B(g,.45,.07,2.4,.7,.95,1.1,'#fff6ee');B(g,1.12,.2,2.55,.04,.6,.8,'#a9d3e2',{k:'glass',ch:0});B(g,.4,1.02,2.35,.8,.07,1.2,'#c98a55',{k:'plankz'});K(g,.8,1.09,2.95,.5,.36,.44,'#d9c3a0');K(g,.8,1.45,2.95,.42,.14,.36,'#e3a04a',{k:'plain'});
  lamp(envK,11.2,2.6,3.9,3.4,'#ffbe6a',.75);
  chef.g=person(g,4.2,2.15,Math.PI,{hat:'chef',apron:'#fff7ee',top:'#fff6ee',scarf:'#e23b3b',y:.07,s:1.28});
@@ -158,7 +158,7 @@ export function buildGarden(){const g=garden,Y=.12;
  // kimchi
  tag('kimchi',()=>{B(g,.35,Y,5.75,6.4,.05,3.85,'#d3c6ae',{k:'stone',ch:0,nv:true});B(g,.45,.17,5.85,4.35,.12,3.0,'#a8754a',{k:'plankx'});[[1.0,6.4,1.05],[2.2,6.35,1.2],[3.45,6.45,1.0],[1.45,7.75,1.1],[2.75,7.8,1.25],[4.05,7.75,.95]].forEach(([x,z,s],i)=>{build('onggi',g,x,.29,z,s*.98);if(i===4){const l=unit(g,x,.29+.92*s*.98,z);K(l,0,.0,0,.74*s,.1*s,.74*s,'#5f3520');lids.push(l)}});
   for(const [x,z] of [[5.3,6.2],[6.1,6.2],[5.3,6.95],[6.1,6.95],[5.3,7.7],[6.1,7.7]]){B(g,x-.36,.17,z-.32,.72,.06,.64,'#8a6446',{k:'soil',ch:0});build('cabbage',g,x,.2,z,.7)}
-  for(const x of [5.0,6.45])K(g,x,Y,5.82,.1,1.5,.1,'#8a5e43');B(g,5.0,1.5,5.79,1.45,.05,.05,'#c98a55');for(let i=0;i<6;i++)for(let j=0;j<3;j++)K(g,5.15+i*.23,1.36-j*.13,5.83,.09,.13,.07,'#e2402f');K(g,3.6,.17,9.15,.6,.24,.6,'#cfd6dc',{k:'metal',tp:1.15});K(g,3.6,.38,9.15,.5,.1,.5,'#e2503f');signUp.kimchi=goalSign(g,5.35,9.35,'kimchi','Kimchi','#d8402f')});
+  for(const x of [5.0,6.45])K(g,x,Y,5.82,.1,1.5,.1,'#8a5e43');B(g,5.0,1.5,5.79,1.45,.05,.05,'#c98a55');for(let i=0;i<6;i++)for(let j=0;j<3;j++)K(g,5.15+i*.23,1.36-j*.13,5.83,.09,.13,.07,'#e2402f',{k:'food'});K(g,3.6,.17,9.15,.6,.24,.6,'#cfd6dc',{k:'metal',tp:1.15});K(g,3.6,.38,9.15,.5,.1,.5,'#e2503f');signUp.kimchi=goalSign(g,5.35,9.35,'kimchi','Kimchi','#d8402f')});
  // pond with a duck family, trees, flowers, lantern posts
  tree(g,.75,4.3,.62,false,Y);tree(g,7.95,.75,.6,true,Y);bush(g,7.5,3.9,.55,Y);bush(g,.5,9.6,.6,Y);bush(g,11.6,.35,.6,Y);flowers(g,.45,5.45,2.2,.22,Y);flowers(g,3.4,5.45,2.6,.22,Y,['#f2c14e','#fff6ee','#f08a5d']);
  for(const [x,z] of [[7.0,5.6],[6.75,9.6],[.45,5.0]]){K(g,x,Y,z,.09,1.4,.09,'#8a5e43');B(g,x-.04,1.45,z-.04,.4,.07,.08,'#8a5e43');K(g,x+.28,1.12,z,.18,.24,.18,'#ffe9ae',{e:1.95});K(g,x+.28,1.36,z,.24,.05,.24,'#3b4048');halo(g,x+.28,1.24,z,1.7);lamp(envG,x+.28,1.15,z,3.8,'#ffb95e',1.05)}
