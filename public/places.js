@@ -41,7 +41,7 @@ export function buildKitchen(){const g=kitchen,W1='#b4cfa9',CAB='#4f7f8c';
  B(g,0,0,0,.3,3.7,KD,W1,{k:'plaster',ch:0});B(g,.3,0,0,7.7,3.7,.3,W1,{k:'plaster',ch:0});B(g,8,0,0,6,3.7,.3,'#f4dcb8',{k:'plaster',ch:0});
  for(const [x,z,w,d] of [[-.06,-.06,.42,KD+.12],[.3,-.06,13.76,.42]])B(g,x,3.7,z,w,.17,d,'#e98a58',{k:w>d?'plankx':'plankz'});
  // wainscot and skirting
- B(g,.3,.07,.3,.05,1.0,KD-.3,'#f7eedd',{k:'board',ch:0});B(g,.3,1.07,.3,.09,.07,KD-.3,'#fff8ec');B(g,8.3,.07,.3,5.7,.95,.05,'#fff3df',{k:'board',ch:0});B(g,8.3,1.02,.3,5.7,.07,.09,'#fff8ec');
+ B(g,.3,.07,.3,.05,1.0,KD-.3,'#f7eedd',{k:'board',ch:0});B(g,.3,1.07,.3,.09,.07,KD-.3,'#fff8ec');for(const [x,w] of [[8.3,4.28],[13.72,.28]]){B(g,x,.07,.3,w,.95,.05,'#fff3df',{k:'board',ch:0});B(g,x,1.02,.3,w,.07,.09,'#fff8ec')}
  B(g,1.4,1.1,.3,6.6,.92,.03,'#eef3ec',{k:'tile',ch:0});
  // partition
  B(g,8,0,.3,.3,3.7,2.9,W1,{k:'plaster',ch:0});B(g,8,0,3.2,.3,1.1,3.6,W1,{k:'plaster',ch:0});B(g,7.94,3.7,.2,.42,.17,3.1,'#e98a58',{k:'plankz'});B(g,7.94,1.1,3.2,.42,.1,3.7,'#c98a55',{k:'plankz'});
@@ -86,7 +86,7 @@ export function buildKitchen(){const g=kitchen,W1='#b4cfa9',CAB='#4f7f8c';
  // ---- dining room
  B(g,9.85,1.35,.3,2.3,1.75,.09,'#fff8ee');for(const x of [9.97,11.05]){B(g,x,1.47,.36,.98,1.5,.04,'#a9d9ea',{k:'glass',ch:0,e:.12})}B(g,9.97,2.18,.4,2.06,.06,.03,'#fff8ee',{ch:0});B(g,9.75,1.27,.3,2.5,.09,.28,'#fff8ee');
  for(const s of [0,1]){for(let i=0;i<3;i++)B(g,s?11.95+i*.14:9.62+i*.14,1.2,.42,.13,2.0,.09+((i+s)%2)*.05,i%2?'#e98a78':'#f09c8a',{k:'cloth',ch:0})}B(g,9.5,3.18,.4,3.0,.07,.07,'#8a5a3a');plantPot(g,10.5,.5,.32,1.36);plantPot(g,11.6,.5,.28,1.36,'#4f84a1');
- B(g,12.58,.07,.3,1.14,2.4,.1,'#fff3df');frontDoor(g);B(g,12.6,.07,.55,1.1,.03,.55,'#8a6446',{k:'straw',ch:0});
+ frontDoor(g);B(g,12.6,.07,.55,1.1,.03,.55,'#8a6446',{k:'straw',ch:0});
  tag('jar',()=>{B(g,8.38,2.0,.3,1.24,.09,.62,'#c98a55',{k:'plankx'});for(const x of [8.5,9.4])B(g,x,1.8,.3,.08,.2,.4,'#8a5a3a');build('jar',g,9.0,2.09,.62,.72)});
  // clock and pictures on the partition, facing the table
  K(g,8.33,2.3,1.35,.07,.84,.84,'#8a5a3a');K(g,8.37,2.36,1.35,.04,.72,.72,'#fffaf0');for(const [y,z] of [[2.99,0],[2.41,0],[2.7,.29],[2.7,-.29]])K(g,8.4,y-.01,1.35+z,.012,.06,.06,'#4a2f3c',{ch:0});

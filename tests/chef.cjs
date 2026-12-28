@@ -13,4 +13,8 @@ const c=await task('Water the plants');await st(14);await is(COOKS,'a new ticket
 await p.evaluate(()=>__town.setTod(0,true));await go(D+'T15:00');await p.goto(p.url().replace('tod=2','tod=0'));await p.waitForFunction(()=>window.__town&&document.body.classList.contains('live'));await st();await is(COOKS,'awake by day');
 await p.click('#tod');await p.click('#tod');await st(14);await is(SLEEPS,'the night sky brings bedtime too');await p.click('#tod');await st(14);await is(COOKS,'and the day ends it');
 await p.evaluate(async D=>{const s=await import('./store.js');await s.closeNow(D);__town.ui.refresh()},D);await st(14);await is(SLEEPS,'closed for today');
+/* the next day begins in bed: the chef waits for the bill to be put away, gets up, and is at the stove from then on */
+await p.goto('about:blank');await p.goto('http://localhost:8123/index.html?manual&tod=0&now=2026-12-23T09:00');await p.waitForFunction(()=>window.__town&&document.body.classList.contains('live'));await st(2);await p.waitForSelector('#ok');await is(SLEEPS,'in bed while yesterday is on the table');
+await p.click('#ok');await st(.5);assert.equal((await bed())[0],false,'getting up');assert((await bed())[2]);await st(14);await is(COOKS,'and back at the stove');
+await p.reload();await p.waitForFunction(()=>window.__town&&document.body.classList.contains('live'));await st();await is(COOKS,'only once a day');
 console.log('chef',o,'ok');await b.close()})().catch(e=>{console.log(e);process.exit(1)})

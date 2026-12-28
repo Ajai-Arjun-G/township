@@ -5,16 +5,17 @@ import {B,K,unit,group,tex,panel,halo,lamp,shade,aside} from './kit.js';
 import {walk} from './models.js';
 import {island,signTex,plantPot} from './props.js';
 
-const F=3.92,X0=9,X1=13.3,Z0=-2.6,BX=10.3;                 // floor height, the room's edges, the middle of the bed
-export const bed={on:false,k:0,s:0,go(on,now){bed.on=on;if(now){bed.k=+on;bed.s=on?LONG:0}},out:()=>bed.s>0||bed.k>0};
+const F=3.92,X0=9,X1=13.3,Z0=-2.6,BX=10.3,OX=.7;          // floor height, the room's edges, the middle of the bed; OX moves it all in line with the end of the kitchen wall
+export const bed={on:false,k:0,s:0,w:0,go(on,now){bed.w=!on&&!now&&bed.k===1?1.4:0;bed.on=on;if(now){bed.k=+on;bed.s=on?LONG:0}},out:()=>bed.s>0||bed.k>0};
 /* from the stove around the island, past the table, out of the door, and up the stairs behind the wall */
-const WAY=[[6.4,.07,2.15],[6.9,.07,3.2],[6.9,.07,5.9],[7.55,.07,6.6],[7.75,.07,7.25],[8.4,.07,7.6],[10.6,.07,7.2],[11.9,.07,6.2],[12.5,.07,5.85],[13.62,.07,4.9],[13.62,.07,2.2],[13.15,.07,1.2],[12.9,.07,-.2],[12.72,.07,-1.75],[12.72,F,-1.75],[11.35,F,-1]].map(p=>new THREE.Vector3(...p));
+const WAY=[[6.4,.07,2.15],[6.9,.07,3.2],[6.9,.07,5.9],[7.55,.07,6.6],[7.75,.07,7.25],[8.4,.07,7.6],[10.6,.07,7.2],[11.9,.07,6.2],[12.5,.07,5.85],[13.62,.07,4.9],[13.62,.07,2.2],[13.15,.07,1.2],[13.2,.07,-.3],[12.72+OX,.07,-1.75],[12.72+OX,F,-1.75],[11.35+OX,F,-1]].map(p=>new THREE.Vector3(...p));
 const LEN=WAY.slice(1).map((p,i)=>p.distanceTo(WAY[i])),LONG=LEN.reduce((a,b)=>a+b,0),DOOR=LEN.slice(0,11).reduce((a,b)=>a+b,0);
-const LIE=new THREE.Vector3(BX,F+.62,-.72),zs=[];
+const LIE=new THREE.Vector3(BX+OX,F+.62,-.72),zs=[];
 let door,open,closed,flat,quilt,hatOff,cap,lids,face=0;
 
 /* the front door swings on its hinge, with a dark hallway behind it */
-export function frontDoor(g){B(g,12.68,.07,.31,.94,2.28,.03,'#2a2233',{ch:0});const d=door=unit(g,12.68,.07,.36);
+export function frontDoor(g){for(const [x,y,w,h] of [[12.58,.07,.1,2.4],[13.62,.07,.1,2.4],[12.68,2.35,.94,.12]])B(g,x,y,.3,w,h,.1,'#fff3df');
+ B(g,12.68,.07,.3,.94,2.28,.03,'#17121f',{ch:0,cs:false});const d=door=unit(g,12.68,.07,.36);
  B(d,0,0,0,.94,2.28,.07,'#c9604c',{k:'board'});B(d,.12,1.28,.06,.7,.75,.02,'#ffe3a8',{k:'glass',e:1.4,ch:0});B(d,.45,1.28,.07,.04,.75,.03,'#c9604c',{ch:0});K(d,.8,1.03,.12,.08,.08,.08,'#f2c14e',{k:'metal'});
  open=panel(d,signTex('OPEN','#fff6ee','#c9604c',{w:192,h:84}),.5,.22,.47,1.88,.105);closed=panel(d,signTex('CLOSED','#fff6ee','#4a2f3c',{w:192,h:84}),.5,.22,.47,1.88,.105);closed.visible=false}
 
@@ -22,10 +23,10 @@ export function frontDoor(g){B(g,12.68,.07,.31,.94,2.28,.03,'#2a2233',{ch:0});co
 function nightclothes(chef){const h=chef.head,B1='#6f86cf';cap=unit(h);K(cap,0,.22,0,.345,.1,.335,'#fffdf4');K(cap,0,.32,-.01,.31,.1,.3,B1);K(cap,.05,.42,-.02,.24,.1,.24,'#f2c14e');K(cap,.14,.46,-.02,.2,.1,.18,B1);K(cap,.27,.38,-.02,.12,.14,.14,B1);K(cap,.29,.27,-.02,.13,.13,.13,'#fffdf4');
  lids=unit(h);for(const s of [-1,1]){K(lids,s*.07,.115,.142,.075,.022,.01,'#3a2430');K(lids,s*.105,.13,.142,.022,.02,.01,'#3a2430')}cap.visible=lids.visible=false}
 
-export function buildQuarters(g,env,chef){aside(()=>{const W='#a9bfdc',T='#e98a58',w=X1-X0;
+export function buildQuarters(kitchen,env,chef){aside(()=>{const g=group(kitchen,OX,0,0),W='#a9bfdc',T='#e98a58',w=X1-X0;
  // the ground and the floor below, mostly out of sight
- island(group(g,X0-.2,0,Z0-.3),w+.35,-Z0+.32,{side:'#b89268',deep:2});
- B(g,X0,0,Z0,w,F-.2,-Z0-.05,'#cf9a78',{k:'brick',ch:0});B(g,X1,1.75,-2.1,.05,.95,.75,'#fff8ee');B(g,X1+.03,1.83,-2.02,.04,.79,.59,'#ffe3a8',{k:'glass',e:1.4,ch:0});
+ island(group(g,X0-.2,0,Z0-.3),w+.2,-Z0+.3,{side:'#b89268',deep:2});
+ B(g,X0,0,Z0,w,F-.2,-Z0,'#cf9a78',{k:'brick',ch:0});B(g,X1,1.75,-2.1,.05,.95,.75,'#fff8ee');B(g,X1+.03,1.83,-2.02,.04,.79,.59,'#ffe3a8',{k:'glass',e:1.4,ch:0});
  // floor and two walls, open to the front like the rooms downstairs
  B(g,X0,F-.2,Z0,w,.2,-Z0+.02,'#c98f5c',{k:'plankx',ch:0});B(g,X0,F,Z0,w,1.8,.22,W,{k:'plaster',ch:0});B(g,X0,F,Z0+.22,.22,1.8,-Z0-.22,W,{k:'plaster',ch:0});
  B(g,X0-.06,F+1.8,Z0-.06,w+.12,.15,.34,T,{k:'plankx'});B(g,X0-.06,F+1.8,Z0+.28,.34,.15,-Z0-.24,T,{k:'plankz'});
@@ -39,7 +40,7 @@ export function buildQuarters(g,env,chef){aside(()=>{const W='#a9bfdc',T='#e98a5
  // bedside table: a candle lamp, and a place for the hat
  const tx=11.32;B(g,tx-.27,F,z,.54,.5,.5,wd,{k:'board'});B(g,tx-.31,F+.5,z-.02,.62,.06,.56,'#d59a62',{k:'plankx'});K(g,tx,F+.27,z+.51,.08,.07,.05,'#f2c14e',{k:'metal'});
  hatOff=unit(g,tx+.04,F+.56,z+.3);K(hatOff,0,0,0,.4,.14,.38,'#fff');K(hatOff,0,.14,0,.52,.2,.48,'#fff');hatOff.visible=false;
- K(g,X0+.3,F+1.3,-.72,.1,.2,.14,'#d9a93a',{k:'metal'});K(g,X0+.45,F+1.2,-.72,.3,.18,.3,T,{tp:.55});K(g,X0+.45,F+1.15,-.72,.16,.06,.16,'#ffe9ae',{e:1.95});halo(g,X0+.47,F+1.14,-.72,1.1,'#ffca6b',.7);lamp(env,X0+.8,F+1.05,-.8,3.2,'#ffbe6a',.9);lamp(env,BX+.5,F+1.3,-1.1,2,'#ffc98a',.6);
+ K(g,X0+.3,F+1.3,-.72,.1,.2,.14,'#d9a93a',{k:'metal'});K(g,X0+.45,F+1.2,-.72,.3,.18,.3,T,{tp:.55});K(g,X0+.45,F+1.15,-.72,.16,.06,.16,'#ffe9ae',{e:1.95});halo(g,X0+.47,F+1.14,-.72,1.1,'#ffca6b',.7);lamp(env,OX+X0+.8,F+1.05,-.8,3.2,'#ffbe6a',.9);lamp(env,OX+BX+.5,F+1.3,-1.1,2,'#ffc98a',.6);
  // window, bookshelf, picture
  B(g,11.0,F+.78,Z0+.22,.98,.98,.07,'#fff8ee');B(g,11.08,F+.86,Z0+.28,.82,.82,.03,'#a9d9ea',{k:'glass',ch:0,e:.12});B(g,11.47,F+.86,Z0+.3,.05,.82,.03,'#fff8ee',{ch:0});B(g,11.08,F+1.24,Z0+.3,.82,.05,.03,'#fff8ee',{ch:0});for(const a of [10.93,11.86])B(g,a,F+.7,Z0+.3,.2,1.04,.06,'#8f7ad1',{k:'cloth',ch:0});B(g,10.86,F+1.72,Z0+.28,1.26,.06,.08,'#8a5a3a');
  B(g,X0+.22,F+.98,-2.05,.26,.06,.8,'#c98a55',{k:'plankz'});for(let i=0;i<5;i++)B(g,X0+.25,F+1.04,-2.0+i*.12,.18,.24+(i*3%4)*.03,.1,['#e8604f','#f2c14e','#7fae8a','#fff3e2','#4f84a1'][i],{ch:0});
@@ -55,10 +56,11 @@ const at=new THREE.Vector3(),side=new THREE.Vector3(),ease=k=>k*k*(3-2*k);
 export function tickBed(c,x,T,dt){
  const go=bed.on&&(bed.s>0||Math.abs(x-WAY[0].x)<.05);
  if(bed.on){if(go&&bed.s<LONG)bed.s=Math.min(LONG,bed.s+dt*2.4);else if(bed.s>=LONG)bed.k=Math.min(1,bed.k+dt/1.2)}
+ else if(bed.w>0)bed.w-=dt; // awake, but not up yet
  else if(bed.k>0)bed.k=Math.max(0,bed.k-dt/.9);else bed.s=Math.max(0,bed.s-dt*2.8);
- const k=bed.k,lying=k>.55,s=bed.s;cap.visible=lids.visible=hatOff.visible=lying;c.hat.visible=c.eyes.visible=!lying;quilt.visible=k>.9;flat.visible=!quilt.visible;
+ const k=bed.k,lying=k>.55,s=bed.s;cap.visible=hatOff.visible=lying;c.hat.visible=!lying;lids.visible=lying&&bed.on;c.eyes.visible=!lids.visible;quilt.visible=k>.9;flat.visible=!quilt.visible;
  door.rotation.y=-1.45*ease(Math.max(0,Math.min(1,1.5-Math.abs(s-DOOR)/1.1)));closed.visible=s>DOOR;open.visible=!closed.visible;
- zs.forEach((m,i)=>{const q=(T*.2+i/3)%1;m.visible=k===1;m.position.set(BX+.5+q*.62+Math.sin(q*7+i)*.07,F+1.2+q*1.25,-1.35);m.scale.setScalar(.2+.34*q);m.material.opacity=Math.min(1,q*6,(1-q)*3)});
+ zs.forEach((m,i)=>{const q=(T*.2+i/3)%1;m.visible=k===1&&bed.on;m.position.set(BX+.5+q*.62+Math.sin(q*7+i)*.07,F+1.2+q*1.25,-1.35);m.scale.setScalar(.2+.34*q);m.material.opacity=Math.min(1,q*6,(1-q)*3)});
  if(!bed.out())return false;
  let i=0,r=s;while(i<LEN.length-1&&r>LEN[i])r-=LEN[i++];at.lerpVectors(WAY[i],WAY[i+1],r/LEN[i]);
  const dx=(WAY[i+1].x-WAY[i].x),dz=(WAY[i+1].z-WAY[i].z);let want=Math.hypot(dx,dz)<.1?-Math.PI/2:Math.atan2(dx,dz);if(!bed.on&&Math.hypot(dx,dz)>.1)want+=Math.PI;if(k>0)want=-Math.PI/2;

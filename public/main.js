@@ -61,7 +61,7 @@ const PLATS=[
  {id:'garden',name:'Long-term Goals',sub:'',obj:PL.garden,env:PL.envG,W:GW,D:GD,zoom:1.62,y:-.1},
  {id:'bank',name:'Cash Pool',sub:'',obj:PL.bank,env:PL.envB,W:BW,D:BD,zoom:1.62,y:1.6}];
 const STEP=new THREE.Vector3(24,0,-24);
-PLATS.forEach((p,i)=>{p.root=new THREE.Group();p.root.position.copy(STEP).multiplyScalar(i);p.obj.position.set(-p.W/2,0,-p.D/2);p.root.add(p.obj);scene.add(p.root);p.pos=p.root.position.clone();p.pos.y=p.y});
+PLATS.forEach((p,i)=>{p.root=new THREE.Group();p.root.position.copy(STEP).multiplyScalar(i);p.obj.position.set(-p.W/2,0,-p.D/2);p.root.add(p.obj);scene.add(p.root);p.pos=p.root.position.clone();p.pos.y=p.y;/* the chef's quarters stick out to the right: look between them and the kitchen */if(!i){p.pos.x+=.6;p.pos.z-=.6}});
 const IBASE=new THREE.Vector3(0,0,130),IPOS=id=>IBASE.clone().addScaledVector(STEP,['diner','burger','bakery','bank'].indexOf(id));
 const getInt=id=>{const n=!isBuilt(id),it=interior(id,money,scene,IPOS(id));if(n)applyTime();return it};
 scene.add(lit,glow);
@@ -75,7 +75,7 @@ for(const s of ST.shopDefs){pick(1,[s.x0,0,0,s.x1,s.h+(s.top||1.4),3.9],s.click?
 pick(3,[1,0,.4,9,5.4,4.9],{shop:'bank'});pin(PL.bankB,5,7.1,3,'bank',1.5,'bank');
 SLOTS.forEach((t,i)=>{pick(0,[t.x-.42,1.9,.3,t.x+.42,3.2,.75],{item:'task'+i});pin(PL.kitchen,t.x,3.62,.5,'ticket',.82,'task'+i)});pick(0,[1.7,1.1,.4,2.5,1.65,1.1],{item:'new'});
 pick(0,[9.9,.7,2.9,12.5,1.3,4.9],{item:'book'});pin(PL.kitchen,11.2,2.35,3.9,'book',1.15,'book');pick(0,[8.4,1.9,.3,9.7,3.0,1.2],{item:'jar'});pin(PL.kitchen,9.0,3.72,.6,'jar',.95,'jar');
-pick(0,[9,3.9,-2.6,13.3,5.9,0],{item:'quarters'});pick(2,[.3,0,.2,7.7,1.9,4.7],{item:'wine'});pick(2,[7.9,0,.2,11.9,3.5,4.6],{item:'cheese'});pick(2,[8,0,5.5,11.9,1.4,9.4],{item:'cow'});pick(2,[.3,0,5.7,6.8,1.7,9.6],{item:'kimchi'});
+pick(0,[9.7,3.9,-2.6,14,5.9,0],{item:'quarters'});pick(2,[.3,0,.2,7.7,1.9,4.7],{item:'wine'});pick(2,[7.9,0,.2,11.9,3.5,4.6],{item:'cheese'});pick(2,[8,0,5.5,11.9,1.4,9.4],{item:'cow'});pick(2,[.3,0,5.7,6.8,1.7,9.6],{item:'kimchi'});
 pin(PL.garden,3.9,2.75,2.4,'grapes',1.35,'wine');pin(PL.garden,9.85,4.5,1.8,'cheese',1.35,'cheese');pin(PL.garden,9.9,2.35,7.1,'cow',1.35,'cow');pin(PL.garden,2.7,2.65,7.2,'onggi',1.35,'kimchi');
 
 /* =====================================================================  SKY, CLOUDS, TIME OF DAY  */
@@ -185,7 +185,7 @@ const frontTo=new THREE.Vector3(.12,.32,1).normalize().multiplyScalar(120),_d=ne
 const wp=(pi,x,y,z)=>new THREE.Vector3(x-PLATS[pi].W/2,y,z-PLATS[pi].D/2).add(STEP.clone().multiplyScalar(pi));
 const ITEMS={rail:{pi:0,zoom:3.3,name:'Tickets',sub:'Everything on the rail',focus:()=>wp(0,4.55,2.2,.4)},
  book:{pi:0,zoom:4.6,name:'Recipe book',sub:'One page per day',focus:()=>wp(0,11.2,1.1,3.9)},
- quarters:{pi:0,zoom:5,dir:[.45,.62,1],name:"Chef's quarters",sub:'Upstairs, behind the dining room',focus:()=>wp(0,10.75,4.6,-1.2)},
+ quarters:{pi:0,zoom:5,dir:[.45,.62,1],name:"Chef's quarters",sub:'Upstairs, behind the dining room',focus:()=>wp(0,11.45,4.6,-1.2)},
  new:{pi:0,zoom:5.6,name:'Ticket printer',sub:'New recipes come out here',focus:()=>wp(0,2.3,1.7,.7)},
  jar:{pi:0,zoom:4.6,name:'Coin jar',sub:'Your spendable coins',focus:()=>wp(0,9.2,2.3,.6)},
  wine:{pi:2,zoom:2.9,name:'Vineyard',sub:'Wine: ripens over months',focus:()=>wp(2,3.9,1.0,3.0)},
