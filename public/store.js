@@ -63,6 +63,8 @@ function write(l,id,fn,first){const k=l+'/'+id;gen[l]++;busyW[l]++;
  const run=async()=>{if(first)await first;for(let n=0;;n++)try{return await fn()}catch(e){if(n>=4||!offline(e))throw e;await wait(600*2**n+Math.random()*400)}};
  const p=(chain[k]||Promise.resolve()).then(run),end=p.catch(()=>{}).then(()=>{gen[l]++;busyW[l]--;if(chain[k]===end)delete chain[k]});chain[k]=end;
  return p.catch(e=>{console.error('save failed',k,e);failed(e);reload([l]);throw e})}
+/* settles once everything on its way has been saved, or given up on */
+export const saved=()=>Promise.allSettled(Object.values(chain));
 const clean=d=>{const o=JSON.parse(JSON.stringify(d));delete o.id;delete o.virtual;return o};
 const keyOf=(l,id)=>LISTS[l].keyOf?LISTS[l].keyOf(id):id;
 /* set = the town itself and its opening hours */

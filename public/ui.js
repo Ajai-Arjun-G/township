@@ -1,7 +1,7 @@
 /* Everything you read, tick, type and buy: tickets, the recipe book, goals, shops, the jar, the bank and the setup card.
    main.js hands over the town (camera moves, icons, effects) as T; numbers come from rules.js, saved data from store.js. */
 import * as R from './rules.js';
-import {X,store,auth,connect,settle,closeNow,reload,put,patch,del,uid,sendFeedback} from './store.js';
+import {X,store,auth,connect,settle,closeNow,reload,saved,put,patch,del,uid,sendFeedback} from './store.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(n).toLocaleString('en-US'),pl=(n,w,m)=>`${n} ${n===1?w:m||w+'s'}`;
 const REPEAT={daily:'Every day',weekdays:'Weekdays',weekly:'Every week'};
@@ -40,9 +40,14 @@ function refresh(){const st=$('#status'),w=W();document.body.classList.toggle('l
   street:open?'The shops are open. Tap one to look inside.':`Back shortly: the shops open once today's dishes are served, or at ${closeAt()}.`,
   garden:Object.keys(X.goals).length?'Slow dishes. Tap a plot to log progress.':'Pick a plot and start something slow.',bank:`${fmt(b.saved)} saved, ${fmt(b.friends)} to friends, ${fmt(b.left)} still open.`});
  if(!draft)rerender();if(!sheetOn)news();chefDay();if(!F.loaded())F.load();else if(!sheetOn&&free())F.invited()}
+/* a town that was left open is loaded afresh when somebody comes back to it on a new day, which begins at opening time.
+   Never in the middle of a form or without a connection */
+const dayOf=()=>{const d=today();return R.clock.now().getHours()>=R.hoursFor(X.set,d).open?d:R.addDays(d,-1)},stale=()=>live()&&!!since&&dayOf()>since,calmNow=()=>!document.hidden&&!draft&&!(sheetOn&&sheetOn!=='news')&&!T.busy();
+let since=null,turning=false;
+async function turn(){if(turning||!stale()||!calmNow())return;turning=true;try{await saved();if((await fetch(location.pathname,{method:'HEAD',cache:'no-store'})).ok&&calmNow())return location.reload()}catch(e){}setTimeout(()=>{turning=false},5000)}
 /* the first time you look in on a new day the chef is still in bed, and gets up once the town is there and the bill of the day before is put away */
 const upOn={get:()=>{try{return localStorage.getItem('township-up')}catch(e){return today()}},set:()=>{try{localStorage.setItem('township-up',today())}catch(e){}}};
-function chefDay(){const off=R.chefOff(X,T.tod()===2),first=chefOf!=='me',morning=!off&&upOn.get()!==today()&&X.set.start!==today();chefOf='me';
+function chefDay(){since||=dayOf();if(stale())return;const off=R.chefOff(X,T.tod()===2),first=chefOf!=='me',morning=!off&&upOn.get()!==today()&&X.set.start!==today();chefOf='me';
  if(!morning)return T.chef(off,first);if(first)T.chef(true,true);if(sheetOn||T.busy()||document.hidden)return;upOn.set();T.chef(false)}
 const free=()=>!fresh&&!T.busy()&&!draft&&!guest;
 /* a visit: the friend's platforms with what friends may know, which is how many tasks are done. The rest is blank or says it is private */
@@ -303,7 +308,7 @@ function door(kind,note='',to=''){const D=DOORS[kind];if(sheetOn===kind&&!note)r
    if($('#uMail')){mail=v.email;if(!/^\S+@\S+\.\S+$/.test(v.email)){err('Type your email address.');return bad('#uMail')}}if($('#uPass')&&v.pass.length<(pass==='new-password'?8:1)){err(pass==='new-password'?'Use at least 8 characters.':'Type your password.');return bad('#uPass')}
    b.disabled=true;b.textContent='One moment';try{await D.run(v)}catch(x){if(b.isConnected){b.disabled=false;b.textContent=D.go;err(x.message)}}}})}
 /* the bill: every day that closed since you last looked */
-function news(){const seen=X.set.seen||X.set.thru;if(seen>=X.set.thru||T.busy()||draft)return;const days=Object.values(X.days).filter(d=>d.day>seen&&d.day<=X.set.thru).sort((a,b)=>a.day<b.day?-1:1),done=()=>quiet(patch('set','main',{seen:X.set.thru}));
+function news(){if(stale())return;const seen=X.set.seen||X.set.thru;if(seen>=X.set.thru||T.busy()||draft)return;const days=Object.values(X.days).filter(d=>d.day>seen&&d.day<=X.set.thru).sort((a,b)=>a.day<b.day?-1:1),done=()=>quiet(patch('set','main',{seen:X.set.thru}));
  const mo=Object.values(X.months).filter(m=>m.last&&m.from>seen&&m.from<=W()).sort((a,b)=>a.month<b.month?1:-1)[0];if(!days.length&&!mo)return done();const sum=days.reduce((s,d)=>s+d.pay,0),one=days.length===1?days[0]:null,sv=days.reduce((s,d)=>s+d.saved,0),fr=days.reduce((s,d)=>s+d.friends,0),gone=days.flatMap(d=>d.gone),blank=R.diffDays(seen,X.set.thru)-days.length,L=days[days.length-1];
  sheet('news',`<h3>${one?`${toDay(one.day)}, closed`:days.length?`${days.length} days closed`:'A new month'}</h3>${one?(one.pay?`<div class="tally">${tallyRows(one)}</div>`:`<p>${one.off?'A day off. Your streak is safe.':'Nothing was served, so the streak starts again.'}</p>`):days.length?`<div class="tally">${days.slice(-6).map(d=>`<div><span>${toDay(d.day)}</span><b>+${d.pay}</b></div>`).join('')}<div class="sum"><span>Total</span><b>+${fmt(sum)}</b></div></div>`:''}
  ${days.length?`<p class="sub">Cash pool: ${fmt(sv)} saved, ${fmt(fr)} to friends.${L.missed.length&&L.day===X.set.thru&&L.missed.length>L.gone.length?` ${pl(L.missed.length-L.gone.length,'ticket')} carried over.`:''}${blank>0&&days.length?` ${pl(blank,'more day')} closed with nothing served.`:''}${gone.length?` Expired after two weeks: ${gone.map(esc).join(', ')}.`:''}</p>`:''}
@@ -315,7 +320,7 @@ async function tick(){if(live()){await close();refresh()}}
 /* sync normally arrives on its own; reading again every few minutes covers a dropped connection */
 const sync=()=>{if(live()&&!document.hidden)reload()};
 async function start(){connect(()=>{refresh();if(live())close().then(r=>r&&refresh())},()=>T.toast('That did not save. Check your connection.')).catch(e=>{console.error(e);store.state='lost';refresh()});
- setInterval(tick,30000);setInterval(sync,180000);document.addEventListener('visibilitychange',()=>document.hidden||tick());}
+ setInterval(tick,30000);setInterval(sync,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){turn();tick()}});for(const e of ['pointermove','pointerdown','keydown'])addEventListener(e,turn,{capture:true,passive:true})}
 return {start,refresh,openTicket,openTask,openGoal,home,isForm:()=>!!draft,cancel,ready:live,closeAt,tick,uncard,asking,
  render:id=>{look=null;current=null;if($('#items'))$('#items').scrollTop=0;
   if(id==='rail')show(renderRail);else if(id==='new')show(()=>draft?taskForm():renderBook());else if(id==='book')show(renderBook);else if(id==='jar')show(renderJar);else if(id==='quarters')show(renderQuarters);else if(R.PLOTS[id])show(()=>renderPlot(id));else show(()=>renderShop(id))},

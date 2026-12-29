@@ -61,8 +61,8 @@ export const build=(id,p,x=0,y=0,z=0,s=1,ry=0)=>{const g=group(p,x,y,z,ry,s);MOD
 /* ---------- people. Built facing +z, 1.05 tall. Limbs are separate units so they can swing ---------- */
 const SK=['#f3cda8','#e3ad82','#c48a5e','#8d5a3b','#f7d9bd'],HA=['#3a2a22','#6f4526','#c9973f','#222025','#a34e2b','#8d8790'];
 let pn=0;const cyc=a=>a[(pn*7+(rnd()*5|0))%a.length];
-export function person(par,x,z,ry=0,o={}){pn++;const g=unit(par,x,o.y||0,z,ry),sk=o.skin||cyc(SK),ha=o.hair||cyc(HA),top=o.top||cyc(['#e98a78','#6fa8c8','#f2c14e','#8f7ad1','#e6e0d4','#4f84a1','#d8604f','#f0a45c']),pt=o.pants||cyc(['#4a5a7a','#5c4a44','#3f4350','#8a6f55']);
- if(!o.sit){g.legL=unit(g,-.085,.34,0);g.legR=unit(g,.085,.34,0);for(const l of [g.legL,g.legR]){K(l,0,-.3,0,.14,.32,.15,o.dress?sk:pt);K(l,0,-.34,.03,.15,.08,.22,'#3a2f35')}}
+export function person(par,x,z,ry=0,o={}){if(!o.twin)pn++;const g=unit(par,x,o.y||0,z,ry),sk=o.skin||cyc(SK),ha=o.hair||cyc(HA),top=o.top||cyc(['#e98a78','#6fa8c8','#f2c14e','#8f7ad1','#e6e0d4','#4f84a1','#d8604f','#f0a45c']),pt=o.pants||cyc(['#4a5a7a','#5c4a44','#3f4350','#8a6f55']);
+ if(!o.sit){g.legL=unit(g,-.085,.34,0);g.legR=unit(g,.085,.34,0);for(const l of [g.legL,g.legR]){K(l,0,-.3,0,.14,.32,.15,o.dress?sk:pt);K(l,0,-.34,.03,.15,.08,.22,o.shoe||'#3a2f35')}}
  else{for(const s of [-1,1]){K(g,s*.085,.26,.14,.14,.13,.36,pt);K(g,s*.085,.0,.28,.14,.28,.14,pt);K(g,s*.085,-.04,.31,.15,.07,.22,'#3a2f35')}}
  K(g,0,.32,0,.35,.35,.22,top,{tp:.94});if(o.dress)K(g,0,.2,0,.42,.16,.3,top,{tp:.8});K(g,0,.65,0,.12,.05,.12,sk);
  if(o.apron){K(g,0,.3,.115,.27,.26,.02,o.apron);K(g,0,.54,.112,.18,.1,.02,o.apron)}
@@ -73,7 +73,7 @@ export function person(par,x,z,ry=0,o={}){pn++;const g=unit(par,x,o.y||0,z,ry),s
  g.armL=unit(g,-.235,.62,0);g.armR=unit(g,.235,.62,0);for(const a of [g.armL,g.armR]){K(a,0,-.2,0,.11,.22,.14,top);K(a,0,-.31,0,.1,.12,.12,sk)}
  if(o.bag){K(g.armR,0,-.52,0,.09,.2,.24,o.bag);}if(o.hold)o.hold(g.armR);
  if(o.pack)K(g,0,.34,-.18,.26,.28,.14,o.pack);
- g.sc=o.s||1;g.scale.setScalar(g.sc);return g}
+ g.look=[sk,ha];g.sc=o.s||1;g.scale.setScalar(g.sc);return g}
 export function walk(g,t,sp=1){const s=Math.sin(t*7*sp);if(g.legL){g.legL.rotation.x=s*.65;g.legR.rotation.x=-s*.65}g.armL.rotation.x=-s*.5;g.armR.rotation.x=s*.5;g.position.y=Math.abs(Math.cos(t*7*sp))*.03}
 
 /* ---------- animals ---------- */

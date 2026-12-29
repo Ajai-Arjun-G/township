@@ -17,4 +17,11 @@ await p.evaluate(async D=>{const s=await import('./store.js');await s.closeNow(D
 await p.goto('about:blank');await p.goto('http://localhost:8123/index.html?manual&tod=0&now=2026-12-23T09:00');await p.waitForFunction(()=>window.__town&&document.body.classList.contains('live'));await st(2);await p.waitForSelector('#ok');await is(SLEEPS,'in bed while yesterday is on the table');
 await p.click('#ok');await st(.5);assert.equal((await bed())[0],false,'getting up');assert((await bed())[2]);await st(14);await is(COOKS,'and back at the stove');
 await p.reload();await p.waitForFunction(()=>window.__town&&document.body.classList.contains('live'));await st();await is(COOKS,'only once a day');
+/* a tab left open overnight loads again when somebody comes back to it, but not in the small hours, and not over a form */
+const later=t=>p.evaluate(async t=>{const {clock}=await import('./rules.js');clock.off=new Date(t)-Date.now();history.replaceState(null,'',location.href.replace(/now=[^&#]*/,'now='+t));window.__old=true},t),old=()=>p.evaluate(()=>!!window.__old),nudge=async()=>{await p.mouse.move(100+Math.random()*50,300);await p.waitForTimeout(700)};
+await later('2026-12-24T01:00');await nudge();assert(await old(),'the night is not a new day yet');await p.evaluate(()=>__town.ui.tick());await st(14);await is(SLEEPS,'asleep in the small hours');
+await later('2026-12-24T07:30');await p.evaluate(()=>__town.ui.tick());await st(1);await is(SLEEPS,'the chef waits for somebody to come back');assert.equal(await p.locator('#ok').count(),0,'and so does the bill');
+await p.evaluate(()=>{__town.ui.openTask()});await st(2);await nudge();assert(await old(),'a form is never thrown away');await p.evaluate(()=>{__town.ui.cancel()});await st(2);
+await p.route('**/index.html',r=>r.request().method()==='HEAD'?r.abort():r.continue());await nudge();assert(await old(),'no connection, no reload');await p.unroute('**/index.html');await p.waitForTimeout(5200);
+await nudge();await p.waitForFunction(()=>!window.__old&&window.__town&&document.body.classList.contains('live'));await st(2);if(await p.locator('#ok').count()){await is(SLEEPS,'in bed after the reload');await p.click('#ok')}await st(14);await is(COOKS,'up and cooking');
 console.log('chef',o,'ok');await b.close()})().catch(e=>{console.log(e);process.exit(1)})
