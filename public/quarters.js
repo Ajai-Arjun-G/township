@@ -2,13 +2,15 @@
    changes into pajamas behind a folding screen; in the morning it all goes backwards.
    rules.js decides when the chef is off (chefOff). bed.go(on) sends the chef up or gets them out of bed; bed.go(on,true) does it at once. */
 import * as THREE from './lib/three.module.js';
-import {B,K,unit,group,tex,panel,halo,lamp,shade,aside} from './kit.js';
+import {B,K,unit,group,tex,panel,halo,lamp,shade,aside,merge} from './kit.js';
 import {person,walk} from './models.js';
 import {burst,island,signTex,plantPot} from './props.js';
 
 const F=3.92,X0=9,X1=13.3,Z0=-2.6,BX=10.3,OX=.7;          // floor height, the room's edges, the middle of the bed; OX moves it all in line with the end of the kitchen wall
 /* on: sent to bed. s: how far along the way, c: how far changed into pajamas, k: how far into the bed (1 is asleep) */
-export const bed={on:false,k:0,s:0,c:0,w:0,go(on,now){bed.w=!on&&!now&&bed.k===1?1.4:0;bed.on=on;if(now){bed.k=bed.c=+on;bed.s=on?LONG:0}},out:()=>bed.s>0||bed.k>0};
+export const bed={on:false,k:0,s:0,c:0,w:0,go(on,now){bed.w=!on&&!now&&bed.k===1?1.4:0;bed.on=on;if(now){bed.k=bed.c=+on;bed.s=on?LONG:0}},out:()=>bed.s>0||bed.k>0,
+ /* who is the chef right now, the one at work or the one in pajamas */
+ who:c=>bed.out()&&bed.c>=.5&&pj?pj:c};
 /* from the stove around the island, past the table, out of the door, and up the stairs behind the wall */
 const WAY=[[6.4,.07,2.15],[6.9,.07,3.2],[6.9,.07,5.9],[7.55,.07,6.6],[7.75,.07,7.25],[8.4,.07,7.6],[10.6,.07,7.2],[11.9,.07,6.2],[12.5,.07,5.85],[13.62,.07,4.9],[13.62,.07,2.2],[13.15,.07,1.2],[13.2,.07,-.3],[12.72+OX,.07,-1.75],[12.72+OX,F,-1.75],[11.98+OX,F,-1.7],[11.98+OX,F,-.82],[12.72+OX,F,-.82],[11.9+OX,F,-.82],[11.45+OX,F,-.95]].map(p=>new THREE.Vector3(...p));
 const LEN=WAY.slice(1).map((p,i)=>p.distanceTo(WAY[i])),LONG=LEN.reduce((a,b)=>a+b,0),DOOR=LEN.slice(0,11).reduce((a,b)=>a+b,0),SCREEN=LEN.slice(0,17).reduce((a,b)=>a+b,0);
@@ -62,6 +64,10 @@ export function buildQuarters(kitchen,env,chef){room=kitchen;aside(()=>{const g=
  const t=tex(32,32,c=>{c.fillStyle='#4a2f3c';for(const [x,y,w,h] of [[4,3,24,9],[4,20,24,9],[14,9,12,8],[8,13,12,10]])c.fillRect(x,y,w,h);c.fillStyle='#fff6e0';for(const [x,y,w,h] of [[6,5,20,5],[6,22,20,5],[17,10,6,4],[13,13,7,5],[9,17,7,5]])c.fillRect(x,y,w,h)});t.magFilter=THREE.NearestFilter;
  for(let i=0;i<3;i++){const m=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false}));m.visible=false;g.add(m);zs.push(m)}})}
 
+/* a party hat in the place of the chef's hat, on the head and on the post by the screen */
+let fancy=false;
+export function partyHat(chef,env,on){if(on===fancy)return;fancy=on;for(const [u,y,k] of [[chef.hat,.28,1],[hatOff,0,1.25]]){let p=u.userData.party;if(!p){p=u.userData.party=unit(u,0,y,0);['#e8604f','#ffd34d','#7cc0d6','#ffd34d','#e8604f'].forEach((c,i)=>K(p,0,i*.1*k,0,(.34-i*.062)*k,.1*k+.005,(.34-i*.062)*k,c));K(p,0,.5*k,0,.13*k,.13*k,.13*k,'#fff6ee',{e:.3});merge(p,env)}
+ u.children.forEach(o=>{o.visible=(o===p)===on})}}
 const at=new THREE.Vector3(),PUFF=['#fffdf4','#e1def5','#bcd0f0'],ease=k=>k*k*(3-2*k),part=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a))),HAT=[new THREE.Vector3(12.72,F+1.24,-.82),new THREE.Vector3(13.2,F+1.29,-.66)];
 /* behind the screen: the hat goes on its post, the coat over the top, a puff, and out comes somebody in pajamas */
 function change(c){const q=bed.c,fly=part(q,.12,.34),drop=part(q,.62,.8);if(q>0&&q<1&&(q>=.5)!==pj.visible)burst(room,12.72+OX,F+1.1,-.7,16,PUFF,{up:1.6,spread:.9,s:.09});

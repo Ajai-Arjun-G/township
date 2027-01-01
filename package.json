@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "vendor": "esbuild dev/supabase-entry.js --bundle --format=esm --minify --target=safari16 --outfile=public/lib/supabase.js",
-    "test": "node tests/rules.test.mjs"
+    "test": "node tests/rules.test.mjs && node tests/cheers.test.mjs"
   },
   "devDependencies": {
     "@fontsource/jersey-15": "^5.0.0",

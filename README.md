@@ -10,6 +10,8 @@ It is a static site (`public/`, no build step) that talks to its own Supabase pr
 | `public/store.js`, `public/tables.js` | Sign-in, saving, sync, closing the day; how the app's fields map to columns |
 | `public/tour.js` | The tour for someone new, and its words |
 | `public/friends.js` | Friends: inviting, answering, everyone's totals, and the split of the friends pot |
+| `public/cheers.js`, `public/speech.js` | What the chef says, which line fits the day, and the speech bubble |
+| `public/newyear.js` | The New Year fireworks. They play once per device from 1 to 7 January; `#newyear` in the address shows them again |
 | `public/clouds.js` | The clouds that cover the screen while the town gets ready |
 | `public/ui.js` | Panels, forms and cards |
 | `public/pictures.js` | The drawings for people's own treats, and the words that suggest them |
@@ -35,6 +37,6 @@ Requests, ideas and problems that people send land in the `feedback` table (Tabl
 ## Tests
 
 `npm install`, then `npm test` for the rules. For the rest, start `node dev/stack.mjs` (environment variables are described in the file) and run
-`node tests/access.test.mjs` and `node tests/c.cjs d` (or `m` for a phone). `tests/arrival.cjs d` (or `m`) takes frames of the opening. `tests/feedback.cjs` sends requests. `tests/weekly.cjs` follows a weekly task through its week. `tests/chef.cjs` puts the chef to bed, gets them up again and reloads a tab that was left open overnight. `tests/close.cjs` closes a day early, also from two devices at once. `tests/treats.cjs` adds a treat with a picture. `tests/goals.cjs` finishes one goal in time and one late. `tests/friends.access.test.mjs` and `tests/friends.cjs` cover friends. `tests/tour.cjs` walks through the tour. `tests/flicker.cjs` looks for faces that would flicker. `tests/flows.cjs` needs the stack started with `CONFIRM=1`.
+`node tests/access.test.mjs` and `node tests/c.cjs d` (or `m` for a phone). `tests/arrival.cjs d` (or `m`) takes frames of the opening. `tests/feedback.cjs` sends requests. `tests/weekly.cjs` follows a weekly task through its week. `tests/chef.cjs` puts the chef to bed, gets them up again and reloads a tab that was left open overnight. `tests/newyear.cjs` sees the fireworks and listens to the chef. `tests/close.cjs` closes a day early, also from two devices at once. `tests/treats.cjs` adds a treat with a picture. `tests/goals.cjs` finishes one goal in time and one late. `tests/friends.access.test.mjs` and `tests/friends.cjs` cover friends. `tests/tour.cjs` walks through the tour. `tests/flicker.cjs` looks for faces that would flicker. `tests/flows.cjs` needs the stack started with `CONFIRM=1`.
 
 `npm run vendor` rebuilds `public/lib/supabase.js` after an update of supabase-js.

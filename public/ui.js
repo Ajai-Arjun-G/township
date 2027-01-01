@@ -7,6 +7,7 @@ const fmt=n=>Math.round(n).toLocaleString('en-US'),pl=(n,w,m)=>`${n} ${n===1?w:m
 const REPEAT={daily:'Every day',weekdays:'Weekdays',weekly:'Every week'};
 import {PICTURES,picture,suggest} from './pictures.js';
 import {makeFriends} from './friends.js';
+import {mood,line,fill,FIRST,isNewYear} from './cheers.js';
 export const SHOPS=R.SHOPS;
 export function makeUI(T){const {ic,SLOTS,drawTicket,drawBook,signUp,money}=T;
 let chefOf=null,guest=null,going=false,draft=null,look=null,gift=false,fresh=false,lastBuy=null,sheetOn=false,sig={};
@@ -39,7 +40,7 @@ function refresh(){const st=$('#status'),w=W();document.body.classList.toggle('l
  T.subs({kitchen:shut()?'Closed for today. A new day starts at midnight.':!list.length?isOff(w)?'A day off. Your streak is safe.':'No tickets yet. What is cooking today?':dishes.length?`${n} of ${pl(dishes.length,'dish','dishes')} served.${t.pay?` ${t.pay} coins land at ${closeAt()}.`:''}`:`${pl(list.length,list.some(R.isDish)?'ticket':'habit')} on the rail.`,
   street:open?'The shops are open. Tap one to look inside.':`Back shortly: the shops open once today's dishes are served, or at ${closeAt()}.`,
   garden:Object.keys(X.goals).length?'Slow dishes. Tap a plot to log progress.':'Pick a plot and start something slow.',bank:`${fmt(b.saved)} saved, ${fmt(b.friends)} to friends, ${fmt(b.left)} still open.`});
- if(!draft)rerender();if(!sheetOn)news();chefDay();if(!F.loaded())F.load();else if(!sheetOn&&free())F.invited()}
+ if(!draft)rerender();newYear();if(!sheetOn)news();chefDay();hello();if(!F.loaded())F.load();else if(!sheetOn&&free())F.invited()}
 /* a town that was left open is loaded afresh when somebody comes back to it on a new day, which begins at opening time.
    Never in the middle of a form or without a connection */
 const dayOf=()=>{const d=today();return R.clock.now().getHours()>=R.hoursFor(X.set,d).open?d:R.addDays(d,-1)},stale=()=>live()&&!!since&&dayOf()>since,calmNow=()=>!document.hidden&&!draft&&!(sheetOn&&sheetOn!=='news')&&!T.busy();
@@ -49,9 +50,21 @@ async function turn(){if(turning||!stale()||!calmNow())return;turning=true;try{a
 const upOn={get:()=>{try{return localStorage.getItem('township-up')}catch(e){return today()}},set:()=>{try{localStorage.setItem('township-up',today())}catch(e){}}};
 function chefDay(){since||=dayOf();if(stale())return;const off=R.chefOff(X,T.tod()===2),first=chefOf!=='me',morning=!off&&upOn.get()!==today()&&X.set.start!==today();chefOf='me';
  if(!morning)return T.chef(off,first);if(first)T.chef(true,true);if(sheetOn||T.busy()||document.hidden)return;upOn.set();T.chef(false)}
+/* ---------- the chef's greeting ---------- once each time the town is opened or looked at again after a while, and when you come
+   back to the town after serving something. The bill of the day before goes first. The words are in cheers.js */
+const mem={get:k=>{try{return localStorage.getItem('township-'+k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem('township-'+k,v)}catch(e){}}};
+let greeted=false,party=false,doneAt=null,hid=0;const AWAY=30*60000,doneNow=()=>R.needed(X,W()).filter(t=>t.servedOn).length,calmTown=()=>live()&&!stale()&&!sheetOn&&free()&&!T.here()&&!document.hidden;
+function chat(first){if(!live()||guest)return;let heard=[];try{heard=JSON.parse(mem.get('heard'))||[]}catch(e){}const m=mood(X,R.chefOff(X,T.tod()===2)),l=first?{key:FIRST,text:fill(FIRST,m.f)}:line(m,heard);
+ doneAt=doneNow();mem.set('heard',JSON.stringify([...heard.filter(k=>k!==l.key),l.key].slice(-14)));T.say(l.text)}
+function hello(){if(!calmTown()||greeted&&doneNow()<=doneAt)return;const first=party;greeted=true;party=false;chat(first)}
+/* fireworks the first time this device opens the town in the first week of January, and the chef wears a party hat all week.
+   #newyear shows them again */
+let again=location.hash==='#newyear';
+const partyDue=()=>again||isNewYear(today())&&mem.get('year')!==today().slice(0,4);
+function newYear(){const y=today().slice(0,4);T.partyHat(isNewYear(today())||again||party);if(!partyDue()||!calmTown())return;again=false;party=true;mem.set('year',y);T.party(y)}
 const free=()=>!fresh&&!T.busy()&&!draft&&!guest;
 /* a visit: the friend's platforms with what friends may know, which is how many tasks are done. The rest is blank or says it is private */
-async function visit(id){if(going||guest||!F.byId(id))return;going=true;closeSheet();const ok=await T.travel(true,()=>{guest=id;document.body.classList.add('visiting');refresh()});going=false;if(ok)$('#home').focus({preventScroll:true})}
+async function visit(id){if(going||guest||!F.byId(id))return;T.hush();going=true;closeSheet();const ok=await T.travel(true,()=>{guest=id;document.body.classList.add('visiting');refresh()});going=false;if(ok)$('#home').focus({preventScroll:true})}
 async function home(why){if(going||!guest)return;going=true;const ok=await T.travel(false,()=>{guest=null;document.body.classList.remove('visiting');refresh()});going=false;if(ok){if(typeof why==='string')T.toast(why);$('#pals').focus({preventScroll:true})}}
 $('#home').onclick=home;
 /* a friend's chef keeps ordinary hours: when their day closed is not ours to know */
@@ -320,8 +333,8 @@ async function tick(){if(live()){await close();refresh()}}
 /* sync normally arrives on its own; reading again every few minutes covers a dropped connection */
 const sync=()=>{if(live()&&!document.hidden)reload()};
 async function start(){connect(()=>{refresh();if(live())close().then(r=>r&&refresh())},()=>T.toast('That did not save. Check your connection.')).catch(e=>{console.error(e);store.state='lost';refresh()});
- setInterval(tick,30000);setInterval(sync,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){turn();tick()}});for(const e of ['pointermove','pointerdown','keydown'])addEventListener(e,turn,{capture:true,passive:true})}
-return {start,refresh,openTicket,openTask,openGoal,home,isForm:()=>!!draft,cancel,ready:live,closeAt,tick,uncard,asking,
+ setInterval(tick,30000);setInterval(sync,180000);document.addEventListener('visibilitychange',()=>{if(document.hidden){hid=Date.now();return}if(hid&&Date.now()-hid>AWAY)greeted=false;turn();tick()});for(const e of ['pointermove','pointerdown','keydown'])addEventListener(e,turn,{capture:true,passive:true})}
+return {start,refresh,openTicket,openTask,openGoal,home,isForm:()=>!!draft,cancel,chat:()=>chat(),partyDue:()=>live()&&partyDue(),ready:live,closeAt,tick,uncard,asking,
  render:id=>{look=null;current=null;if($('#items'))$('#items').scrollTop=0;
   if(id==='rail')show(renderRail);else if(id==='new')show(()=>draft?taskForm():renderBook());else if(id==='book')show(renderBook);else if(id==='jar')show(renderJar);else if(id==='quarters')show(renderQuarters);else if(R.PLOTS[id])show(()=>renderPlot(id));else show(()=>renderShop(id))},
  closed:()=>{current=null;openId=null;look=null;draft=null;gift=false;lastBuy=null;$('#panel').classList.remove('form');refresh()}}}
